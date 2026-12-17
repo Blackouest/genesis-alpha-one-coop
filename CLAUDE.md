@@ -54,6 +54,7 @@ Names below are the ones used so far; check they still exist before relying on t
 - Do not call methods on Blueprint variables whose type you have not checked (v43 crash).
 - Everything the guest pawn's Blueprints do for feedback targets player 0 = the host (shake, HUD,
   fades, hints, promotion). The host undoes it and the guest replays it locally (`sync.lua`).
+- Kit for a friend (UE4SS + mod + host.txt + French notice): `pwsh tools/make_kit.ps1`, writes `../kit-genesis-coop.zip` (never commit it).
 - Kismet disassembly: `tools/kismet.py` (memory offsets), `tools/pakread.py` (pak v8, zlib).
 
 ## Current state (2026-12-17)

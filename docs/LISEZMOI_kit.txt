@@ -1,0 +1,43 @@
+GENESIS ALPHA ONE - MOD CO-OP (version de test)
+================================================
+
+Ce kit permet de rejoindre la partie d'un ami (l'hôte) dans Genesis Alpha One (version Epic Games).
+C'est un mod expérimental : des crashs sont possibles.
+
+1. FAIRE UNE COPIE DU JEU (ne pas modifier le vrai jeu)
+   - Copie tout le dossier du jeu (par exemple C:\Program Files\Epic Games\GenesisAlphaOne)
+     vers un autre dossier, par exemple C:\Jeux\GenesisCoop.
+   - Attention : la copie utilise les mêmes sauvegardes que le vrai jeu
+     (%LOCALAPPDATA%\Genesis_EGS\Saved\SaveGames). Fais une copie de ce dossier avant de jouer.
+     Le jeu efface la partie en cas de game over.
+
+2. INSTALLER LE MOD DANS LA COPIE
+   - Copie le contenu du dossier "Win64" de ce kit dans :
+       <ta copie>\Genesis_EGS\Binaries\Win64\
+     (à côté de Genesis-Win64-Shipping.exe). Accepte de fusionner les dossiers.
+
+3. REJOINDRE LE RÉSEAU VIRTUEL
+   - Installe Radmin VPN (gratuit, site officiel radmin-vpn.com) et rejoins le réseau
+     que l'hôte t'a donné (nom + mot de passe).
+   - Note l'adresse Radmin de l'hôte (elle commence par 26.).
+
+4. INDIQUER L'ADRESSE DE L'HÔTE
+   - Ouvre <ta copie>\Genesis_EGS\Binaries\Win64\ue4ss\Mods\CoopProbe\host.txt
+     avec le Bloc-notes, remplace 127.0.0.1 par l'adresse Radmin de l'hôte, enregistre.
+
+5. JOUER
+   - Lance <ta copie>\Genesis_EGS\Binaries\Win64\Genesis-Win64-Shipping.exe
+     (une fenêtre de console UE4SS s'ouvre aussi : c'est normal, ne la ferme pas).
+   - Un message "Échec de la connexion au service en ligne" s'affiche : clique sur Continuer.
+   - Attends que l'hôte soit en jeu et ait appuyé sur F9.
+   - Charge une partie ("Continuer la mission"), puis appuie sur F8 une fois en jeu.
+   - Tu arrives dans le vaisseau de l'hôte au bout de 10 à 30 secondes.
+
+EN CAS DE PROBLÈME
+   - Envoie à l'hôte le fichier probe_HHMMSS.log le plus récent de
+     <ta copie>\Genesis_EGS\Binaries\Win64\ue4ss\Mods\CoopProbe\
+   - Et, en cas de crash, le dossier le plus récent de %LOCALAPPDATA%\Genesis_EGS\Saved\Crashes\
+
+POUR L'HÔTE (pas pour l'invité)
+   - Au premier F9, Windows demande d'autoriser le jeu dans le pare-feu : accepte
+     (réseaux privés et publics), sinon l'invité ne peut pas se connecter (port UDP 7777).
