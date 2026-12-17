@@ -52,7 +52,9 @@ Names below are the ones used so far; check they still exist before relying on t
   Use `GT_delay(ms, fn)` and `GT_loop(ms, fn)` (defined in `main.lua`, game thread, return true to stop).
 - Keep Blueprint script hooks few, and do almost nothing inside the callback: read the arguments, then
   `GT_delay(1, ...)`. Prefer polling (`sync.fast_poll`) for frequent events such as hits.
-- Do not call methods on Blueprint variables whose type you have not checked (v43 crash).
+- Do not call methods on Blueprint variables whose type you have not checked (v43 crash), and call
+  `IsValid()` before `GetFName()` on any object property: on an empty one it crashes the game.
+- The host sends weapons and ship layout only at the first join: restart both windows for each test.
 - Everything the guest pawn's Blueprints do for feedback targets player 0 = the host (shake, HUD,
   fades, hints, promotion). The host undoes it and the guest replays it locally (`sync.lua`).
 - Kit for a friend (UE4SS + mod + host.txt + French notice): `pwsh tools/make_kit.ps1`, writes `../kit-genesis-coop.zip` (never commit it).
@@ -65,6 +67,7 @@ Names below are the ones used so far; check they still exist before relying on t
   no slow motion on the host. v53 ran a join and five deaths without a crash.
 - v54 (tested 2026-12-17): ship layout sent over the network ("lvl|i|n|line"); the guest imports it, no crash.
 - v55 (tested 2026-12-17): host/join buttons in the main menu (`menu.lua`), no key needed.
+- v56 (tested 2026-12-18): guest can focus and use screens; guest PDA opens (list only). Map not yet.
 - Next: test on two real PCs over a virtual LAN (Radmin VPN, owner's choice; kit ready, waiting for a
   second PC); later a relay on the owner's own dedicated game server.
   See `docs/ROADMAP.md` for the rest (lockers, PDA, map, auto-fire, slot-2 weapon, colours).

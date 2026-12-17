@@ -41,7 +41,11 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [x] Keep the guest's hints, death and promotion screens off the host and show them on the guest
 - [ ] Hold-to-fire for automatic weapons on the guest
 - [ ] Slot-2 weapon visible on the host
-- [ ] Lockers, screens, PDA and map (builder) for the guest
+- [x] Guest focus and Use on screens (v56: the game's interaction timers on the guest's pawn)
+- [x] Guest PDA opens with its entry list (v56)
+- [ ] Guest PDA: host's unlocks and the detail panel (player state unlocks)
+- [ ] Lockers for the guest (not tested yet)
+- [ ] Map (builder) for the guest: needs IsPlayerPromoted and a server-side Possess of its BuilderCharacter
 - [ ] Ship colours identical on both sides
 
 ### Stability

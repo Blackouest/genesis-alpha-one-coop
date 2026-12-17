@@ -144,6 +144,16 @@ function M.apply(log, mode)
         safe(function() cm:SetMovementMode(1, 0) end)
       end
       log("auto-init (" .. mode .. ") " .. nm(ch) .. " -> " .. state(ch))
+      -- v56: the game starts these timers in InitializePlayerAfterPromotion, which never runs for the
+      -- guest's own pawn: without CheckLineOfSightForInteractions nothing is ever focused, so Use
+      -- (lockers, screens) does nothing. Native timers, no Lua per tick.
+      if mode == "client" then
+        local ksl = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
+        for fn, every in pairs({ CheckLineOfSightForInteractions = 0.3, UpdateCurrentPlayerModule = 0.1 }) do
+          local ok, err = pcall(function() ksl:K2_SetTimer(ch, fn, every, true, 0, 0) end)
+          log("auto-init (client) timer " .. fn .. " -> " .. (ok and "started" or tostring(err)))
+        end
+      end
     end
   end
 end
