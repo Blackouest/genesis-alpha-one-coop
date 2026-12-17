@@ -7,21 +7,36 @@ local function safe(f, d) local ok, v = pcall(f); if ok then return v end; retur
 
 local LABELS = { host = "HÉBERGER (CO-OP)", client = "REJOINDRE (CO-OP)" }
 
-local function make_button(log, menu, list, model, model_text, role)
+-- Each game entry is an Overlay (VerticalBox gap 0,0,0,25) stacking: a dark Image (background, fill),
+-- the Button (fill) with its TextBlock (padding 4,8,4,8, centred vertically), and a 340x75 Spacer
+-- (minimum size). Ours copy that stack from the first entry; our gap goes above (the last entry has none).
+local function make_entry(log, menu, list, role)
+  local first = list:GetChildAt(0)
+  local bg_model, btn_model, sp_model = first:GetChildAt(0), first:GetChildAt(1), first:GetChildAt(2)
+  local txt_model = btn_model:GetChildAt(0)
   local tree = menu.WidgetTree
-  local btn = StaticConstructObject(StaticFindObject("/Script/UMG.Button"), tree, FName("Coop_" .. role))
-  local txt = StaticConstructObject(StaticFindObject("/Script/UMG.TextBlock"), tree, FName("Coop_" .. role .. "_Text"))
-  if not (btn and btn:IsValid() and txt and txt:IsValid()) then log("menu: could not create the " .. role .. " button"); return nil end
-  safe(function() btn:SetStyle(model.WidgetStyle) end)
-  safe(function() txt:SetFont(model_text.Font) end)
-  safe(function() txt:SetColorAndOpacity(model_text.ColorAndOpacity) end)
+  local function new(class, name) return StaticConstructObject(StaticFindObject("/Script/UMG." .. class), tree, FName("Coop_" .. role .. name)) end
+  local entry, bg, btn, txt, sp = new("Overlay", ""), new("Image", "_Bg"), new("Button", "_Btn"), new("TextBlock", "_Text"), new("Spacer", "_Size")
+  for _, w in ipairs({ entry, bg, btn, txt, sp }) do
+    if not (w and w:IsValid()) then log("menu: could not create the " .. role .. " entry"); return nil end
+  end
+  bg:SetBrush(bg_model.Brush); bg:SetColorAndOpacity(bg_model.ColorAndOpacity); bg:SetVisibility(bg_model.Visibility)
+  btn:SetStyle(btn_model.WidgetStyle)
+  txt:SetFont(txt_model.Font); txt:SetColorAndOpacity(txt_model.ColorAndOpacity)
+  safe(function() txt:SetJustification(txt_model.Justification) end)
   txt:SetText(FText(LABELS[role]))
-  btn:AddChild(txt)
-  local slot = list:AddChild(btn)
-  local first = safe(function() return list:GetChildAt(0) end)
-  -- the game's entries have their gap below (0,0,0,25) and the last one none: put the gap above ours
-  safe(function() local p = first.Slot.Padding; slot:SetPadding({ Left = p.Left, Top = p.Bottom, Right = p.Right, Bottom = 0 }) end)
-  safe(function() slot:SetHorizontalAlignment(first.Slot.HorizontalAlignment) end)
+  sp:SetSize(sp_model.Size)
+
+  local ts = btn:AddChild(txt)
+  ts:SetPadding(txt_model.Slot.Padding); ts:SetHorizontalAlignment(txt_model.Slot.HorizontalAlignment); ts:SetVerticalAlignment(txt_model.Slot.VerticalAlignment)
+  for _, pair in ipairs({ { bg, bg_model }, { btn, btn_model }, { sp, sp_model } }) do
+    local slot = entry:AddChild(pair[1])
+    slot:SetHorizontalAlignment(pair[2].Slot.HorizontalAlignment); slot:SetVerticalAlignment(pair[2].Slot.VerticalAlignment)
+  end
+  local slot = list:AddChild(entry)
+  local p = first.Slot.Padding
+  slot:SetPadding({ Left = p.Left, Top = p.Bottom, Right = p.Right, Bottom = 0 })
+  slot:SetHorizontalAlignment(first.Slot.HorizontalAlignment)
   return btn
 end
 
@@ -44,6 +59,7 @@ local function widgets_by_name(menu)
 end
 
 local function inject(log, menu)
+  if M.build_failed then return nil end
   local w, n = widgets_by_name(menu)
   local list, model, model_text = w.ButtonList_Main, w.Btn_Continue, w.TextBlock_Continue
   M.btn_continue = model
@@ -58,8 +74,9 @@ local function inject(log, menu)
   log("menu: list " .. list:GetClass():GetFName():ToString() .. ", " .. list:GetChildrenCount() .. " children, first " ..
       safe(function() return first:GetClass():GetFName():ToString() .. " " .. first:GetFName():ToString() end, "?") .. ", padding " ..
       safe(function() local p = first.Slot.Padding; return p.Left .. "," .. p.Top .. "," .. p.Right .. "," .. p.Bottom end, "?"))
-  local b = { host = make_button(log, menu, list, model, model_text, "host"),
-              client = make_button(log, menu, list, model, model_text, "client") }
+  local okb, b = pcall(function() return { host = make_entry(log, menu, list, "host"), client = make_entry(log, menu, list, "client") } end)
+  -- no retry after a failure: it would add a half-built entry again every second
+  if not okb then M.build_failed = true; log("menu: building the entries failed: " .. tostring(b)); return nil end
   if b.host and b.client then log("menu: host and join buttons added") end
   return b
 end
