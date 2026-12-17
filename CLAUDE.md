@@ -40,8 +40,9 @@ Names below are the ones used so far; check they still exist before relying on t
 2. Syntax check: `python3 -I tools/check_lua.py mod/CoopProbe/Scripts` (needs `pip install lupa`).
 3. Copy the changed files to `<test copy>\...\Mods\CoopProbe\Scripts\`, move old `probe_*.log` into `old\`.
 4. Add a `log("loaded vNN: ...")` line at the top of the version list in `main.lua`.
-5. Owner tests: start the host window alone, load the save, F9; then start the second window, load the
-   save, F8 (UE4SS key binds reach every window: F9 with both in game makes both hosts). Then read both `probe_*.log` files (the one with "host flow started" is the host) and any
+5. Owner tests: start two game windows; in the main menu click "HÉBERGER (CO-OP)" in one, then
+   "REJOINDRE (CO-OP)" in the other once the host is in game. (F9/F8 still work, but UE4SS key binds
+   reach every window: F9 with both in game makes both hosts.) Then read both `probe_*.log` files (the one with "host flow started" is the host) and any
    new crash report.
 6. Write what happened in `docs/NOTES.md`, tick `docs/ROADMAP.md`, commit, push.
 
@@ -63,6 +64,7 @@ Names below are the ones used so far; check they still exist before relying on t
   guest's own shots, health bar, hit feedback, hints, guest death with the game's crew promotion,
   no slow motion on the host. v53 ran a join and five deaths without a crash.
 - v54 (tested 2026-12-17): ship layout sent over the network ("lvl|i|n|line"); the guest imports it, no crash.
-- Next: first test on two real PCs over a virtual LAN (Radmin VPN, owner's choice); later a relay on the
-  owner's own dedicated game server. Then host/join buttons in the main menu.
+- v55 (tested 2026-12-17): host/join buttons in the main menu (`menu.lua`), no key needed.
+- Next: test on two real PCs over a virtual LAN (Radmin VPN, owner's choice; kit ready, waiting for a
+  second PC); later a relay on the owner's own dedicated game server.
   See `docs/ROADMAP.md` for the rest (lockers, PDA, map, auto-fire, slot-2 weapon, colours).

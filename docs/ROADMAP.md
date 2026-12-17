@@ -61,5 +61,5 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [x] Send the ship layout over the message channel (needed before playing on two PCs)
 - [ ] Connection between PCs, owner's choice (2026-12-17): first a free virtual LAN (Radmin VPN) to test on two real PCs; the guest puts the host's virtual IP in host.txt
 - [ ] Later: relay through the owner's own dedicated game server (forwards the game's UDP port to the host), so friends install nothing
-- [ ] Two buttons in the game's main menu: "Host a co-op game" and "Join a co-op game" (owner's request), replacing F9/F8
+- [x] Two buttons in the game's main menu: "Host a co-op game" and "Join a co-op game" (owner's request), replacing F9/F8 (v55; the join address still comes from host.txt)
 - [ ] Install as an add-on into the Epic install so DLC still works

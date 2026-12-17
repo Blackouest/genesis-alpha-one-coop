@@ -29,9 +29,9 @@ C'est un mod expérimental : des crashs sont possibles.
    - Lance <ta copie>\Genesis_EGS\Binaries\Win64\Genesis-Win64-Shipping.exe
      (une fenêtre de console UE4SS s'ouvre aussi : c'est normal, ne la ferme pas).
    - Un message "Échec de la connexion au service en ligne" s'affiche : clique sur Continuer.
-   - Attends que l'hôte soit en jeu et ait appuyé sur F9.
-   - Charge une partie ("Continuer la mission"), puis appuie sur F8 une fois en jeu.
-   - Tu arrives dans le vaisseau de l'hôte au bout de 10 à 30 secondes.
+   - Attends que l'hôte soit en jeu (il a cliqué sur "HÉBERGER (CO-OP)").
+   - Dans le menu principal, clique sur "REJOINDRE (CO-OP)" : ta partie se charge, puis tu arrives
+     dans le vaisseau de l'hôte au bout de 10 à 30 secondes. Il faut une partie à continuer.
 
 EN CAS DE PROBLÈME
    - Envoie à l'hôte le fichier probe_HHMMSS.log le plus récent de
@@ -39,5 +39,6 @@ EN CAS DE PROBLÈME
    - Et, en cas de crash, le dossier le plus récent de %LOCALAPPDATA%\Genesis_EGS\Saved\Crashes\
 
 POUR L'HÔTE (pas pour l'invité)
-   - Au premier F9, Windows demande d'autoriser le jeu dans le pare-feu : accepte
+   - Dans le menu principal, clique sur "HÉBERGER (CO-OP)" : ta partie se charge et s'ouvre aux invités.
+   - La première fois, Windows demande d'autoriser le jeu dans le pare-feu : accepte
      (réseaux privés et publics), sinon l'invité ne peut pas se connecter (port UDP 7777).

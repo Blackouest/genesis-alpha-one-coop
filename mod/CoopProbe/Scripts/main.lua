@@ -87,7 +87,7 @@ local function use_ip_driver()
 end
 
 -- F9: switch to IpNetDriver, then reopen the current map as a listen server
-RegisterKeyBind(Key.F9, function()
+local function become_host()
   if ROLE == "client" then log("F9 ignored: this window is the client"); return end
   ROLE = "host"
   _G.COOP_ROLE = "host"
@@ -101,9 +101,10 @@ RegisterKeyBind(Key.F9, function()
     log("Reopening as listen server: " .. tostring(path))
     if path then console("open " .. path .. "?listen") end
   end)
-end)
+end
+RegisterKeyBind(Key.F9, become_host)
 -- F8: join a host. Address in Mods/CoopProbe/host.txt (default 127.0.0.1)
-RegisterKeyBind(Key.F8, function()
+local function become_client()
   if ROLE == "host" then log("F8 ignored: this window is the host"); return end
   ROLE = "client"
   _G.COOP_ROLE = "client"
@@ -116,7 +117,8 @@ RegisterKeyBind(Key.F8, function()
     use_ip_driver()
     console("open " .. addr)
   end)
-end)
+end
+RegisterKeyBind(Key.F8, become_client)
 local deep = require("deep")
 RegisterKeyBind(Key.F7, function() ExecuteInGameThread(function() deep.dump(log) end) end)
 -- (old F6 camera recover removed in v20)
@@ -188,6 +190,7 @@ local weapons = require("weapons")
 local impersonate = require("impersonate")
 local sync = require("sync")
 local firediag = require("firediag")
+log("loaded v55: Host / Join buttons in the main menu (role picked per window, save loaded, then the F9/F8 flow)")
 log("loaded v54: ship layout sent over the network (no shared file needed)")
 log("loaded v53: every timer runs on the game thread (no async-thread Lua)")
 log("loaded v52: host detects guest hits by polling (no damage/health hooks), no slow motion for the host")
@@ -235,3 +238,5 @@ log("loaded v7b: names logged, RPC hooks")
 log("loaded v6: F5 (host) exports ship levels, F4 (client) loads them")
 log("loaded v5 (deep dump on F7, F6 = recover camera)")
 log("loaded v4 (role lock). F7 = probe, F8 = join, F9 = host. Keys reach every game window; first F9 makes a window host, first F8 makes it client.")
+-- v55: Host / Join buttons in the main menu (after GT_loop is defined)
+require("menu").install(log, become_host, become_client, function() return ROLE end)
