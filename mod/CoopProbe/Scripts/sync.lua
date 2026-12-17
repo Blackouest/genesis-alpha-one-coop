@@ -315,6 +315,10 @@ function M.host_tick(log)
   M.guest_full = safe(function() return guest:GetFullName() end, M.guest_full)
   M.install_host(log)
   M.fast_poll(log)
+  if not M.levels_sent then
+    local lv = package.loaded["levels"]
+    if lv then M.levels_sent = true; lv.send(log, ch, pc) end
+  end
   M.host_hp_seen = safe(function() return host.Health end, M.host_hp_seen)
   safe(function() guest.PlayerDamagePostProcess.bEnabled = false end)
   M.death_tick(log, host, guest, pc)

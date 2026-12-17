@@ -24,6 +24,10 @@ function M.to_guest(log, guest_pc, msg)
   log("channel -> guest '" .. msg .. "' " .. (ok and "sent" or tostring(err)))
 end
 
+function M.to_guest_quiet(guest_pc, msg)
+  return pcall(function() guest_pc:ClientMessage("COOP|" .. msg, FName("None"), 0.0) end)
+end
+
 function M.install(log)
   local ok1, e1 = pcall(function()
     RegisterHook("/Script/Engine.PlayerController:ServerChangeName", function(self, s)
@@ -50,6 +54,11 @@ function M.install(log)
       local msg = sget(s)
       if msg:sub(1, 5) == "COOP|" then
         local body = msg:sub(6)
+        if body:sub(1, 4) == "lvl|" then
+          local lv = package.loaded["levels"]
+          if lv then lv.on_line(log, body) end
+          return
+        end
         log("channel <- host '" .. body .. "'")
         local sy = package.loaded["sync"]
         if sy then

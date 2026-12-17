@@ -515,3 +515,6 @@
 - v53: every timer now runs on the game thread: `GT_delay` = ExecuteInGameThreadWithDelay, `GT_loop` = LoopInGameThreadWithDelay (both present in this UE4SS build, EngineTick hook found). No LoopAsync or ExecuteWithDelay left in the mod.
 - v53 result: no crash on either side through a join and five guest deaths (first clean run of the day). Host: guest hits seen by the poll and undone, world slow motion (0.15) reset to 1 after each guest death, hints moved to the guest, promotions handled (the 5th death started by the mod's PlayerDies). Open: the log shows the same crew member promoted for deaths 1-4 (check in game whether crew members are really consumed).
 - Owner confirmed: the crew count goes down by one per guest death. Session end 2026-11-08.
+
+## 2026-12-17: ship layout over the network
+- v54: once the guest's pawn is ready, the host sends its exported ship layout as "lvl|i|n|<line>" ClientMessages (one per piece). The guest collects them, waits up to 20 s for the full set, and imports from them; levels.txt is only a fallback on one PC. Lua syntax now checked with tools/check_lua.py (embedded Lua 5.4 via lupa).

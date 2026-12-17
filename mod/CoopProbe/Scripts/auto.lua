@@ -108,7 +108,10 @@ function M.start_client(log, levels, reveal)
         if connected_client() then phase = "settle"; wait = 0; log("auto: connected, possessing a pawn") end
       elseif phase == "settle" then
         wait = wait + 2
-        if wait >= 4 then
+        -- v54: wait up to 20 s for the host's ship layout over the network, then fall back to the file
+        if wait >= 4 and not levels.received_all() and wait < 20 then
+          if wait == 4 then log("auto: waiting for the host's ship layout") end
+        elseif wait >= 4 then
           levels.import(log); wait = 0
           if levels.failed then phase = "stopped"; log("auto: guest flow stopped (ship levels would not match the host)")
           else phase = "reveal" end

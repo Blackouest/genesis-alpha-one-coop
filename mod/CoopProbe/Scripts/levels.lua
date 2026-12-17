@@ -101,20 +101,52 @@ local function lli_params()
   return names
 end
 
+-- v54: the host sends its ship layout over the message channel ("lvl|i|n|line"), so the guest no
+-- longer needs the host's levels.txt (different PCs). The file stays as a fallback on one PC.
+M.recv, M.recv_n, M.recv_count = {}, nil, 0
+function M.on_line(log, body)
+  local i, n, line = body:match("^lvl|(%d+)|(%d+)|(.*)$")
+  i, n = tonumber(i), tonumber(n)
+  if not (i and n and line) then return end
+  if M.recv_n ~= n then M.recv, M.recv_n, M.recv_count = {}, n, 0 end
+  if not M.recv[i] then M.recv[i] = line; M.recv_count = M.recv_count + 1 end
+  if M.recv_count == n then log("levels: received the host's ship layout (" .. n .. " pieces)") end
+end
+function M.received_all() return M.recv_n ~= nil and M.recv_count == M.recv_n end
+
+function M.send(log, ch, pc)
+  local f = io.open(FILE, "r"); if not f then log("levels: nothing to send (" .. FILE .. " missing)"); return false end
+  local lines = {}
+  for line in f:lines() do if line ~= "" then lines[#lines + 1] = line end end
+  f:close()
+  for i, line in ipairs(lines) do ch.to_guest_quiet(pc, "lvl|" .. i .. "|" .. #lines .. "|" .. line) end
+  log("levels: sent " .. #lines .. " ship pieces to the guest")
+  return true
+end
+
 function M.import(log)
   local pc, world = world_of_local_pc()
   if not world then log("import: no world"); return end
   -- 4.23 has no OptionalLevelNameOverride (checked in the exe): load with engine-chosen names and log them
-  local f = io.open(FILE, "r"); if not f then log("import: no " .. FILE .. " (press F5 on host first)"); return end
+  local lines = {}
+  if M.received_all() then
+    for i = 1, M.recv_n do lines[i] = M.recv[i] end
+    log("import: using the layout received from the host")
+  else
+    local f = io.open(FILE, "r"); if not f then log("import: nothing received from the host and no " .. FILE); return end
+    for line in f:lines() do if line ~= "" then lines[#lines + 1] = line end end
+    f:close()
+    log("import: nothing received from the host, using " .. FILE .. " (same PC only)")
+  end
   local cdo = StaticFindObject("/Script/Engine.Default__LevelStreamingDynamic")
-  local first = f:read("l"); f:seek("set", 0)
+  local first = lines[1]
   local fpkg, finst = first and first:match("^([^|]+)|.*|([^|]*)$")
   local want = finst and tonumber(finst:match("_LevelInstance_(%d+)$") or "")
   if want and fpkg then
-    if not align_counter(log, pc, cdo, fpkg, want) then f:close(); M.failed = true; return end
+    if not align_counter(log, pc, cdo, fpkg, want) then M.failed = true; return end
   end
   local n, okn, same = 0, 0, 0
-  for line in f:lines() do
+  for _, line in ipairs(lines) do
     local name, x, y, z, p, yw, r, inst = line:match("^([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]*)$")
     if name then
       n = n + 1
@@ -130,7 +162,6 @@ function M.import(log)
       log(string.format("  load %s host=%s guest=%s -> %s", name, inst, mine:match("[^/.]+$") or mine, ok and (good and "ok" or "nil") or ("error: " .. tostring(res))))
     end
   end
-  f:close()
   log(string.format("import: %d/%d level instances requested, %d with the host's name; listing every 1 s for 6 s", okn, n, same))
   local ticks = 0
   GT_loop(1000, function()
