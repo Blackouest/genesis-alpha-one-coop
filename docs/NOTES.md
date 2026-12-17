@@ -518,3 +518,6 @@
 
 ## 2026-12-17: ship layout over the network
 - v54: once the guest's pawn is ready, the host sends its exported ship layout as "lvl|i|n|<line>" ClientMessages (one per piece). The guest collects them, waits up to 20 s for the full set, and imports from them; levels.txt is only a fallback on one PC. Lua syntax now checked with tools/check_lua.py (embedded Lua 5.4 via lupa).
+- v54 result (run by Claude Code through the desktop, same PC): host sent "levels: sent 31 ship pieces", guest logged "received the host's ship layout (31 pieces)" and "import: using the layout received from the host"; 31/31 levels listed and visible, guest flow done, no crash on either side. Instance names still differ from the host's ("0 with the host's name"), as before.
+- Before the run: Savegame2.sav was gone from %LOCALAPPDATA%\Genesis_EGS\Saved\SaveGames (likely a game over at the end of the 2026-11-08 session, after the guest deaths used up the crew). Restored from `_backup_saves_20261025` with the owner's OK. That save has 0 crew and 0 reserve: a guest death may end the game quickly.
+- UE4SS key binds reach every game window: pressing F9 with both windows in game made both of them hosts. Order that works: start the host window alone, load the save, F9; then start the second window, load the save, F8 (the host ignores F8).

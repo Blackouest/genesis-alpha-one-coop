@@ -26,7 +26,7 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [ ] List which game Blueprints assume a single player (GetPlayerController(0) / GetPlayerCharacter(0))
 
 ## Phase 5: build
-- [ ] Ship layout sync on join and when modules are built or removed
+- [ ] Ship layout sync on join (done, v54) and when modules are built or removed
 - [ ] Crew, clones, enemies and infestations (check what the Blueprints already replicate)
 - [ ] Interactions: workstations, doors, tractor beam, building UI
 - [ ] Planet expeditions and level travel with two players
@@ -58,7 +58,7 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 
 ## Phase 7: ship
 - [ ] Steam relay (Spacewar) or other NAT-friendly transport. The Epic build has no steam_api64.dll.
-- [ ] Send the ship layout over the message channel (needed before playing on two PCs)
+- [x] Send the ship layout over the message channel (needed before playing on two PCs)
 - [ ] Connection between PCs: free virtual LAN (Radmin VPN / ZeroTier / Tailscale) or port forwarding on the host's router (owner to choose)
 - [ ] Two buttons in the game's main menu: "Host a co-op game" and "Join a co-op game" (owner's request), replacing F9/F8
 - [ ] Install as an add-on into the Epic install so DLC still works
