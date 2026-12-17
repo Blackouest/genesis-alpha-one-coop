@@ -59,6 +59,7 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 ## Phase 7: ship
 - [ ] Steam relay (Spacewar) or other NAT-friendly transport. The Epic build has no steam_api64.dll.
 - [x] Send the ship layout over the message channel (needed before playing on two PCs)
-- [ ] Connection between PCs: free virtual LAN (Radmin VPN / ZeroTier / Tailscale) or port forwarding on the host's router (owner to choose)
+- [ ] Connection between PCs, owner's choice (2026-12-17): first a free virtual LAN (Radmin VPN) to test on two real PCs; the guest puts the host's virtual IP in host.txt
+- [ ] Later: relay through the owner's own dedicated game server (forwards the game's UDP port to the host), so friends install nothing
 - [ ] Two buttons in the game's main menu: "Host a co-op game" and "Join a co-op game" (owner's request), replacing F9/F8
 - [ ] Install as an add-on into the Epic install so DLC still works

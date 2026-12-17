@@ -62,6 +62,6 @@ Names below are the ones used so far; check they still exist before relying on t
   guest's own shots, health bar, hit feedback, hints, guest death with the game's crew promotion,
   no slow motion on the host. v53 ran a join and five deaths without a crash.
 - v54 (tested 2026-12-17): ship layout sent over the network ("lvl|i|n|line"); the guest imports it, no crash.
-- Next: choose how PCs connect over the Internet (virtual LAN such as Radmin VPN / ZeroTier /
-  Tailscale, or a port opened on the host's router), then host/join buttons in the main menu.
+- Next: first test on two real PCs over a virtual LAN (Radmin VPN, owner's choice); later a relay on the
+  owner's own dedicated game server. Then host/join buttons in the main menu.
   See `docs/ROADMAP.md` for the rest (lockers, PDA, map, auto-fire, slot-2 weapon, colours).
