@@ -72,6 +72,8 @@ Names below are the ones used so far; check they still exist before relying on t
 - v56 (tested 2026-12-18): guest can focus and use screens and lockers; guest PDA opens (list only).
 - v57 (tested 2026-12-18): guest map (TAB) opens and closes, run locally; guest pause stays local.
 - v58 (tested 2026-12-18): guest locker takes (turret case, ammo) done again on the host, stock synced.
+- v59 (tested 2026-12-18): guest trigger sent as fire|1/fire|0; auto-fire works on both sides.
+- Trap: both input events of one action (pressed/released) fire our hooks together; never trust which one ran.
 - Next: test on two real PCs over a virtual LAN (Radmin VPN, owner's choice; kit ready, waiting for a
   second PC); later a relay on the owner's own dedicated game server.
   See `docs/ROADMAP.md` for the rest (lockers, PDA, map, auto-fire, slot-2 weapon, colours).

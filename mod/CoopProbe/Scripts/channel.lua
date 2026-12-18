@@ -43,6 +43,12 @@ function M.install(log)
         if name and a then ExecuteInGameThread(function() a.run_for_guest(log, sender, name) end) end
         return
       end
+      if cmd == "fire" then
+        local a = package.loaded["actions"]
+        local down = body == "fire|1"
+        if a then ExecuteInGameThread(function() a.fire_for_guest(log, sender, down) end) end
+        return
+      end
       if cmd == "ping" then M.to_guest(log, sender, "pong " .. body:sub(6)) end
       local h = M.handlers[cmd]
       if h then pcall(h, log, sender, body) end

@@ -31,11 +31,27 @@ function M.on_action(log, short, name, selfp)
       if map then local ok, err = pcall(map.open, log); if not ok then log("map: error " .. tostring(err)) end end
       return
     end
+    -- v59: the trigger goes as fire|1 / fire|0 (firediag), not as the ambiguous input events
+    local fd = package.loaded["firediag"]
+    if fd and name:find("PC_Fire", 1, true) then pcall(fd.on_fire, log, name); return end
     local ch = package.loaded["channel"]
     if ch then ch.to_host(log, "act|" .. name); M.forwarded = M.forwarded + 1 end
-    local fd = package.loaded["firediag"]
-    if fd and name:find("PC_Fire", 1, true) then pcall(fd.on_fire, log, name) end
   end
+end
+
+-- host: the guest's trigger (fire|1 / fire|0) through the game's own primary action, on the sender's pawn
+function M.fire_for_guest(log, sender_pc, down)
+  local pawn = safe(function() return sender_pc.Pawn end)
+  if not (pawn and safe(function() return pawn:IsValid() end, false)) then log("fire: guest has no pawn"); return end
+  local imp = package.loaded["impersonate"]
+  local ok, err
+  if imp and imp.installed then
+    local who = { pc = sender_pc, pawn = pawn, cam = safe(function() return sender_pc.PlayerCameraManager end) }
+    ok, err = imp.run(log, who, function() pawn:AttemptToUpdatePrimaryAction(down) end)
+  else
+    ok, err = pcall(function() pawn:AttemptToUpdatePrimaryAction(down) end)
+  end
+  log("fire: guest trigger " .. (down and "down" or "up") .. " -> " .. (ok and "ok" or tostring(err)))
 end
 
 -- host: run a forwarded action on the sender's pawn

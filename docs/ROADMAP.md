@@ -39,7 +39,8 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [x] Guest health bar and hit feedback (shake, red flash)
 - [x] Guest death: revive, can move and take damage again
 - [x] Keep the guest's hints, death and promotion screens off the host and show them on the guest
-- [ ] Hold-to-fire for automatic weapons on the guest
+- [x] Hold-to-fire for automatic weapons on the guest (v59: real trigger state, host auto-fire loop)
+- [ ] Guest weapon select keys: both input events fire on each press (equip then holster); send the slot instead
 - [ ] Slot-2 weapon visible on the host
 - [x] Guest focus and Use on screens (v56: the game's interaction timers on the guest's pawn)
 - [x] Guest PDA opens with its entry list (v56)
