@@ -95,6 +95,9 @@ local function slot_for_guest(log, sender_pc, body)
   local n = tonumber(body:match("^slot|(%d+)$") or "")
   local pawn = safe(function() return sender_pc.Pawn end)
   if not n or not (pawn and safe(function() return pawn:IsValid() end, false)) then return end
+  -- v64: the PDA (slot 6) is the guest's own UI; on the host its widget is built for player 0 and writes
+  -- its hints into the host's HUD. Its world effects (paint) are server calls of the pawn already.
+  if n == 6 then n = 0 end
   if safe(function() return pawn.CurrentInventorySlot end) == n then return end
   local ok, err = pcall(function() pawn:ChangeCurrentEquipment(n, true, false, false) end)
   log("slot: guest slot " .. n .. " -> " .. (ok and "ok" or tostring(err)))

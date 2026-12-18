@@ -54,7 +54,7 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [x] Ship colours identical on both sides (v62, host to guest)
 - [x] Painting the whole ship from the guest's PDA (works with v61 + v62: the game runs it on the server)
 - [ ] "Paint the module" from the guest's PDA (disabled: needs the module actor the guest lacks)
-- [ ] Guest equipment hints (e.g. "Ranger PDA [T]") also shown on the host's HUD
+- [x] Guest PDA hints ("Ranger PDA [T]") no longer on the host's HUD (v64)
 
 ### Stability
 - [x] No LoopAsync / ExecuteWithDelay (async-thread Lua crashed host and guest); timers on the game thread (v53)

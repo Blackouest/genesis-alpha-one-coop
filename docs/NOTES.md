@@ -581,3 +581,8 @@
 - "Paint the ship" (`ColorModuleWithPreset(true)` -> pawn `AttemptToColorizeAModule`, called by script on the guest with a new preset): the host repainted the whole ship and v62 brought the colours back to the guest 1 s later, with no mod code for it: the pawn's `AttemptToColorizeAModule` runs on the server. A hook added for it (v63 draft) never fired on the guest and was removed.
 - Not checked: the real hold of "Attendre pour peindre le vaisseau" with the mouse (the hold input was not found); the colour swatch click did not seem to select in the test.
 - Seen: when the guest takes out its PDA, the host's HUD shows the PDA hints ("Ranger PDA [T]", "Ouvrir la catégorie") too (the guest copy's equipment change talks to player 0's HUD).
+## 2026-12-18: guest PDA hints on the host (v64)
+- Cause: when the host's copy of the guest took the PDA (slot 6, v60), `BP_Weapon_Multikit` built its `MissionPadWidget` with `InitializeMultitool(GetPlayerCharacter(0))`, i.e. the host, and the widget writes `PlayerHud.UpdateConstantHintButtons` into the host's HUD.
+- v64: the host does not mirror slot 6; its copy of the guest holsters (slot 0) instead. The PDA is the guest's own UI, and its world effect (painting) is already a server call of the pawn.
+- v64 result (two windows): guest T -> full PDA on the guest; the host's HUD keeps its own hints ("PDA [T]", "Construction de vaisseau [TAB]"). Whole-ship paint from the guest's PDA (script, `ColorModuleWithPreset(true)`) still repaints both sides. No crash.
+- Not checked: the PDA's beam-back hold (`OnPlayerStartsBeaming`) from the guest, now that the host's copy holds no PDA.
