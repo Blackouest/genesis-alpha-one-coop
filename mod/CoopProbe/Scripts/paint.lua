@@ -4,7 +4,9 @@
 -- vector parameter "Color". The guest has the same levels (v54) at the same positions but no module
 -- actors, so nothing paints them. The host sends, per module, "col|x,y,z|r,g,b=actor.comp:slot,...;..."
 -- (read from its own MIDs) when the module's ColorSchema changes; the guest colours the same slots.
--- shortcut: painting from the guest's PDA does nothing yet (it needs the module actor the guest lacks).
+-- Painting the whole ship from the guest's PDA works as is: the pawn's AttemptToColorizeAModule runs on the
+-- server, and col| brings the result back. shortcut: "paint the module" stays disabled on the guest (the PDA
+-- needs the module the player stands in, an actor the guest lacks); only the whole ship can be painted.
 local M = {}
 local function safe(f, d) local ok, v = pcall(f); if ok then return v end; return d end
 local function valid(o) return o ~= nil and safe(function() return o:IsValid() end, false) end

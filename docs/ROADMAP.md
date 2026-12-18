@@ -52,7 +52,9 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [x] Map (builder) for the guest opens and closes with TAB, run locally (v57)
 - [ ] Building from the guest's map (world changes must be made on the host)
 - [x] Ship colours identical on both sides (v62, host to guest)
-- [ ] Painting the ship from the guest's PDA (the guest has no module actors)
+- [x] Painting the whole ship from the guest's PDA (works with v61 + v62: the game runs it on the server)
+- [ ] "Paint the module" from the guest's PDA (disabled: needs the module actor the guest lacks)
+- [ ] Guest equipment hints (e.g. "Ranger PDA [T]") also shown on the host's HUD
 
 ### Stability
 - [x] No LoopAsync / ExecuteWithDelay (async-thread Lua crashed host and guest); timers on the game thread (v53)
