@@ -72,6 +72,11 @@ function M.install(log)
           if bu then bu.on_chk(log, body) end
           return
         end
+        if body:sub(1, 4) == "gxy|" or body:sub(1, 4) == "gxp|" then
+          local gx = package.loaded["galaxy"]
+          if gx then gx.on_msg(log, body) end
+          return
+        end
         if body:sub(1, 5) == "stat|" then
           local st = package.loaded["shipstats"]
           if st then st.on_stat(log, body) end
