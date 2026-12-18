@@ -661,3 +661,9 @@
 - Plants: `BP_Plant_*` (parent `BP_GreehousePlant_CLASS`) are spawned by host-only code; their BeginPlay only sets a cull distance. v75: the host sends `plt|x,y,z|class path|pitch,yaw,roll|scale` per plant and `plt-|x,y,z` when one goes; the guest spawns a local copy (`BeginDeferredActorSpawnFromClass` + `FinishSpawningActor`, then `K2_SetActorRotation`) and removes it again.
 - v75 result (two windows): bridge state 2 / category 31 / item 5 on both sides; 3 ferns placed on the guest with the host's location, rotation and scale. No crash.
 - Not checked: the plants' decaying look (not copied), plants added or removed during play, a production change during play.
+## 2026-12-18: guest working at a workstation (v76)
+- With v74/v75 the guest gets the game's "[E] MAINTENEZ POUR ACCÉLÉRER LE PROCESSUS" on a working station, and holding E runs `OnWorkstationUsedByPlayer` -> `PlayerWorksOnWorkstation` locally (`OccupyPOI`, `WorkstationComponent.UpdateIsPlayerWorking(true)`), then `PlayerStopsWorking` on release. All of it only on the guest's copy, so the host's production was not sped up.
+- v76 (`paint.lua`): the guest hooks `PlayerWorksOnWorkstation` / `PlayerStopsWorking` and sends `wsw|workstation location|1/0`; the host finds its workstation there, sends a crew member away if one occupies it (`ForceCrewToUnoccupyPOI`) and calls the same function.
+- v76 result (two windows): the host's bridge `IsPlayerWorking` went true while the guest held E and false on release, twice. No crash.
+- Not checked: production actually finishing faster, the host's own controller hint (the host's `PlayerWorksOnWorkstation` calls `ShowControllerButtonHint` on player 0, which only matters with a gamepad), a guest that walks away while holding E.
+- Note: when the guest stops working, the game turns its view away from the station; aim again before the next hold.

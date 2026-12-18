@@ -30,7 +30,7 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 ## Phase 5: build
 - [x] Ship layout sync on join (v54) and when modules are built (v66: tested); removal coded, not tested
 - [ ] Crew, clones, enemies and infestations (check what the Blueprints already replicate)
-- [ ] Interactions: workstations, doors, tractor beam, building UI
+- [ ] Interactions: workstations (v74-v76: screens, state, guest working at one), doors, tractor beam, building UI
 - [ ] Planet expeditions and level travel with two players
 - [ ] Saves: host only; guest progress rules
 - [ ] DLC: same content on both sides?

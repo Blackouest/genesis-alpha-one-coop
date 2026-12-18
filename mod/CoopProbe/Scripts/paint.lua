@@ -450,7 +450,20 @@ local function hook_pad(log)
       if i and c then GT_delay(1, function() package.loaded["channel"].to_host(log, "paintp|" .. i .. "|" .. c); return true end) end
     end)
   end)
-  log("paint: guest hooks ColorModuleWithPreset, SetSelectedColor -> " .. tostring(ok))
+  -- v76: the guest working at a workstation (hold E) runs locally; the host does it again on its own copy,
+  -- where production is real
+  local POI = "/Game/EdenAlpha1/Blueprints/Ai/POI/AI_PoiWork_Player.AI_PoiWork_Player_C:"
+  local okw = pcall(function()
+    for fn, on in pairs({ PlayerWorksOnWorkstation = "1", PlayerStopsWorking = "0" }) do
+      RegisterHook(POI .. fn, function(ctx)
+        if _G.COOP_ROLE ~= "client" then return end
+        local p = ctx:get()
+        local k = valid(p) and key_of(p:K2_GetActorLocation())
+        if k then GT_delay(1, function() package.loaded["channel"].to_host(log, "wsw|" .. k .. "|" .. on); return true end) end
+      end)
+    end
+  end)
+  log("paint: guest hooks ColorModuleWithPreset, SetSelectedColor -> " .. tostring(ok) .. ", workstation use -> " .. tostring(okw))
   return ok
 end
 
@@ -483,9 +496,31 @@ function M.paint_module_for_guest(log, sender, body)
   end)
 end
 
+function M.work_for_guest(log, sender, body)
+  ExecuteInGameThread(function()
+    local k, on = body:match("^wsw|([^|]+)|([01])$")
+    if not k then log("paint: bad request " .. body); return end
+    for _, p in ipairs(FindAllOf("AI_PoiWork_Player_C") or {}) do
+      if valid(p) and key_of(p:K2_GetActorLocation()) == k then
+        local ok, err = pcall(function()
+          if on == "1" then
+            if p.IsOccupyed then p:ForceCrewToUnoccupyPOI() end
+            p:PlayerWorksOnWorkstation()
+          else
+            p:PlayerStopsWorking()
+          end
+        end)
+        log("paint: guest " .. (on == "1" and "works on " or "stops working on ") .. nm(p) .. " -> " .. tostring(ok and "ok" or err))
+        return
+      end
+    end
+    log("paint: no workstation at " .. k .. " for the guest")
+  end)
+end
+
 function M.install(log)
   local ch = package.loaded["channel"]
-  if ch and ch.handlers then ch.handlers["paintm"] = M.paint_module_for_guest; ch.handlers["paintp"] = M.paint_module_for_guest end
+  if ch and ch.handlers then ch.handlers["paintm"] = M.paint_module_for_guest; ch.handlers["paintp"] = M.paint_module_for_guest; ch.handlers["wsw"] = M.work_for_guest end
   local hooked = false
   GT_loop(300, function()
     if _G.COOP_ROLE ~= "client" then return _G.COOP_ROLE == "host" end
