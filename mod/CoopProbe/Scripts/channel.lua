@@ -89,6 +89,7 @@ function M.install(log)
         if pt and body:sub(1, 4) == "col|" then pt.on_col(log, body); return end
         if pt and body:sub(1, 4) == "vis|" then pt.on_vis(log, body); return end
         if pt and body:sub(1, 4) == "dtx|" then pt.on_dtx(log, body); return end
+        if pt and body:sub(1, 4) == "poi|" then pt.on_poi(log, body); return end
         local list = body:match("^weap|(.*)$")
         local w = package.loaded["weapons"]
         if list and w then ExecuteInGameThread(function() w.give_local(log, list) end) end

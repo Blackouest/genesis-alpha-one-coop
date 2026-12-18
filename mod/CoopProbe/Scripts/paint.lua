@@ -110,6 +110,20 @@ local function door_texts()
   return t
 end
 
+-- v74: workstations (AI_PoiWork_Player, level actors). Their screen and state text come from
+-- UpdateCurrentProduction, which reads BuilderModule (the module's builder actor, set by host-only code) and
+-- its WorkstationComponent. Builders are replicated, so the guest only lacks the link: the host sends
+-- "poi|workstation location|builder location" and the guest sets BuilderModule to its builder there.
+local sent_poi = {}
+local function poi_builders()
+  local t = {}
+  for _, p in ipairs(FindAllOf("AI_PoiWork_Player_C") or {}) do
+    local b = valid(p) and safe(function() return p.BuilderModule end)
+    if valid(b) then t[key_of(p:K2_GetActorLocation())] = key_of(b:K2_GetActorLocation()) end
+  end
+  return t
+end
+
 local function host_tick(log, ch)
   local guests = {}
   for _, pc in ipairs(FindAllOf("BP_PlayerController_EdenAlpha_C") or {}) do
@@ -150,6 +164,13 @@ local function host_tick(log, ch)
       if sent_txt[pk][k] ~= txt and ch.to_guest_quiet(pc, "dtx|" .. k .. "|" .. txt) then sent_txt[pk][k] = txt; nt = nt + 1 end
     end
     if nt > 0 then log("paint: -> " .. pk .. " texts of " .. nt .. " doors") end
+    -- v74: workstations
+    sent_poi[pk] = sent_poi[pk] or {}
+    local np = 0
+    for k, bk in pairs(poi_builders()) do
+      if sent_poi[pk][k] ~= bk and ch.to_guest_quiet(pc, "poi|" .. k .. "|" .. bk) then sent_poi[pk][k] = bk; np = np + 1 end
+    end
+    if np > 0 then log("paint: -> " .. pk .. " modules of " .. np .. " workstations") end
   end
 end
 
@@ -213,6 +234,31 @@ local function guest_texts(log)
     end
   end
   if n > 0 then log("paint: wrote " .. n .. " door signs") end
+end
+
+local pending_poi = {}
+function M.on_poi(log, body)
+  local k, bk = body:match("^poi|([^|]+)|(.+)$")
+  if k then pending_poi[k] = bk end
+end
+
+local function guest_pois(log)
+  if next(pending_poi) == nil then return end
+  local builders = {}
+  for _, b in ipairs(FindAllOf("BP_BUILDER_CLASS_C") or {}) do
+    if valid(b) then builders[key_of(b:K2_GetActorLocation())] = b end
+  end
+  local n = 0
+  for _, p in ipairs(FindAllOf("AI_PoiWork_Player_C") or {}) do
+    local k = valid(p) and key_of(p:K2_GetActorLocation())
+    local b = k and pending_poi[k] and builders[pending_poi[k]]
+    if b then
+      pcall(function() p.BuilderModule = b end)
+      pcall(function() p:UpdateCurrentProduction() end)
+      pending_poi[k] = nil; n = n + 1
+    end
+  end
+  if n > 0 then log("paint: linked " .. n .. " workstations to their module") end
 end
 
 function M.on_vis(log, body)
@@ -374,6 +420,8 @@ function M.install(log)
     if role == "host" then pcall(host_tick, log, package.loaded["channel"])
     elseif role == "client" then
       pcall(init_doors, log)
+      local okp, errp = pcall(guest_pois, log)
+      if not okp then log("paint: workstations error " .. tostring(errp)) end
       local okt, errt = pcall(guest_texts, log)
       if not okt then log("paint: door signs error " .. tostring(errt)) end
       local ok, err = pcall(guest_tick, log)
