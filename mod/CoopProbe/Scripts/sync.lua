@@ -374,6 +374,7 @@ end
 
 -- guest, on a message from the host
 function M.on_host_message(log, body)
+  if body:sub(1, 5) == "wait|" then local cl = package.loaded["clones"]; return cl and cl.on_msg(log, body) or true end
   for _, o in ipairs(FindAllOf("Eden_PlayerCharacter_C") or {}) do
     if valid(o) and not safe(function() return o:IsLocallyControlled() end, true) then
       safe(function() o.PlayerDamagePostProcess.bEnabled = false end)

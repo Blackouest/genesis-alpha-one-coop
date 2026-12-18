@@ -697,3 +697,8 @@
 - `tools/kismet.py dism`: prints memory offsets (object refs +4, names +4 bytes), the ones jumps and latent actions use.
 - v80 result (two windows, crew emptied by a test script, then put back): guest killed -> waits, no game over after 30 s, host plays on; crew back -> guest promoted by the game (camera, crew 4 -> 3), alive with 100 health, walks. Host killed with no crew -> waits, guest plays on; crew back -> host promoted (crew 3 -> 2). No crash.
 - Not checked: both dead with no crew (the real game over, deletes the save), a real clone from the incubator instead of the test script, what the waiting player sees (death view, no message).
+
+## 2026-12-18: message for the player waiting for a clone (v81)
+- The HUD's message boxes (log lines, intercom) take ids from the game's tables (`GetLogMessageData`, `StructIntercomMessage`), not free text. v81 writes the text into `PlayerHudWidget.TextBlock_LogMessage1` (SetText + visible), again every 2 s while waiting, and clears it with `UpdateLogMessages`.
+- The host shows it itself when it waits, and sends `wait|1` / `wait|0` to a waiting guest.
+- v81 result (two windows): guest killed with the crew emptied -> "En attente d'un clone : ..." at the top left of the guest's screen; crew back -> promotion, message gone. Text without accents (accents through FText from Lua not tried).
