@@ -131,9 +131,11 @@ class Dis:
     def __init__(self, pkg, code):
         self.pkg = pkg; self.r = R(code); self.code = code
         self.calls = []
+        self.extra = 0  # object refs are 4 bytes on disk, 8 in memory: jump targets count memory bytes
+        self.mem = False
 
-    def obj(self): return self.pkg.ref(self.r.i32())
-    def name(self): return self.pkg.fname(self.r)
+    def obj(self): self.extra += 4; return self.pkg.ref(self.r.i32())
+    def name(self): self.extra += 4; return self.pkg.fname(self.r)  # FScriptName is 12 bytes in memory
 
     def args(self, end=0x16):
         out = []
@@ -255,7 +257,7 @@ class Dis:
     def run(self):
         lines = []
         while self.r.p < len(self.code):
-            pos = self.r.p
+            pos = self.r.p + (self.extra if self.mem else 0)
             try:
                 s = self.expr()
             except Exception as ex:
@@ -277,8 +279,8 @@ if __name__ == '__main__':
         for n, c in funcs:
             if want and n not in want: continue
             if not c: continue
-            d = Dis(pkg, c); lines = d.run()
-            if cmd == 'dis':
+            d = Dis(pkg, c); d.mem = cmd == 'dism'; lines = d.run()
+            if cmd in ('dis', 'dism'):
                 print('function %s:' % n); print('\n'.join(lines)); print()
             elif cmd == 'calls':
                 print('%s: %s' % (n, ', '.join(sorted(set(d.calls)))))

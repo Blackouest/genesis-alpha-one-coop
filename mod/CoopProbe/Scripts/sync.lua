@@ -33,6 +33,9 @@ function M.death_tick(log, host, guest, pc)
   if valid(gh) and valid(hh) and gh:GetFullName() == hh:GetFullName() then
     safe(function() guest.PlayerHud = nil end); log("sync: guest pawn pointed at the host HUD again -> cleared")
   end
+  -- v80: no crew left to promote, the guest waits for a clone (clones.lua); no fallback revive meanwhile
+  local cl = package.loaded["clones"]
+  if cl and cl.is_waiting(guest) then return end
   local dead = safe(function() return guest.IsDead end, false)
   local h = safe(function() return guest.Health end, 1)
   if dead or (type(h) == "number" and h <= 0) then

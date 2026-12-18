@@ -67,8 +67,8 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 
 ### Death rules (owner's choice)
 - [x] Original rule for the guest: a death costs a crew member (count goes down, confirmed in game) and the guest comes back as that crew member (v53)
-- [ ] With two players and one clone left: a player who dies waits; as soon as a new clone is created, that player can respawn
-- [ ] Game over only when no clone is left for a dead player and the other player is dead too (to confirm in play)
+- [x] With two players and no crew left: a player who dies waits; as soon as a crew member is alive again, that player is promoted (v80, tested with a script that empties the crew)
+- [ ] Game over only when no clone is left for a dead player and the other player is dead too (v80 coded: the game's own game over; not tested, it deletes the save)
 
 ## Phase 6: QA
 - [ ] Bot-driven tests with two real game clients (coop-anything tools: chaos, flight, bots)

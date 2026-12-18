@@ -93,6 +93,8 @@ Names below are the ones used so far; check they still exist before relying on t
 - Trap: the guest's galaxy is its own (random, built in its LoadGame map); anything that reads the galaxy differs on the guest.
 - v78 (tested 2026-12-18): the host's galaxy (suns, planets) and ship position copied to the guest (`galaxy.lua`, `gxy|`, `gxp|`).
 - v79 (tested 2026-12-18): whole galaxy copied by the game's property definitions (`gxa|`); eight lists identical on both sides.
+- v80 (tested 2026-12-18): death rule for two players: with no crew left a dead player waits for a clone (`clones.lua`, hook on `GetCurrentGameMode`).
+- Trap: Blueprint ubergraph temporaries (`Temp_bool_*`: DoOnce, Gate) cannot be read or written from UE4SS Lua.
 - Trap: never read text/object properties of game structs in bulk (crash in UE4SS); read nested arrays by index, not with nested `ForEach`.
 - Trap: never write a Lua table with nested arrays into a UE struct array in one go (crash); write scalars, then append inner elements one by one.
 - Trap: out values of a Blueprint function can be replaced in its (post) hook with `param:set(v)`; from Lua, pass one table per out value.
