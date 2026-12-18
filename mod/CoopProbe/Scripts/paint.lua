@@ -119,7 +119,32 @@ local function poi_builders()
   local t = {}
   for _, p in ipairs(FindAllOf("AI_PoiWork_Player_C") or {}) do
     local b = valid(p) and safe(function() return p.BuilderModule end)
-    if valid(b) then t[key_of(p:K2_GetActorLocation())] = key_of(b:K2_GetActorLocation()) end
+    if valid(b) then
+      -- v75: and the production state, which the guest's replicated copy does not always match (item 7 vs 5)
+      local w = safe(function() return b.WorkstationComponent end)
+      local st = valid(w) and safe(function() local i = w.CurrentProductionItem; return w.WorkstationState .. "," .. i.Category .. "," .. i.ItemId end) or ""
+      t[key_of(p:K2_GetActorLocation())] = key_of(b:K2_GetActorLocation()) .. "|" .. st
+    end
+  end
+  return t
+end
+
+-- v75: greenhouse plants (BP_GreehousePlant_CLASS children) are spawned by host-only code: decoration only
+-- (their BeginPlay sets a cull distance). The host sends "plt|key|class path|pitch,yaw,roll|scale" per plant
+-- and "plt-|key" when one goes; the guest spawns its own local copy.
+-- shortcut: the decaying look (SetPlantMaterialsDecaying) is not copied; add it if dying greenhouses matter.
+local sent_plt = {}
+local function host_plants()
+  local t = {}
+  for _, a in ipairs(FindAllOf("BP_GreehousePlant_CLASS_C") or {}) do
+    if valid(a) then
+      local ok, v = pcall(function()
+        local r, sc = a:K2_GetActorRotation(), a:GetActorScale3D()
+        local path = a:GetClass():GetFullName():match("^%S+%s+(.+)$")
+        return path .. string.format("|%.2f,%.2f,%.2f|%.3f,%.3f,%.3f", r.Pitch, r.Yaw, r.Roll, sc.X, sc.Y, sc.Z)
+      end)
+      if ok and v then t[key_of(a:K2_GetActorLocation())] = v end
+    end
   end
   return t
 end
@@ -171,6 +196,15 @@ local function host_tick(log, ch)
       if sent_poi[pk][k] ~= bk and ch.to_guest_quiet(pc, "poi|" .. k .. "|" .. bk) then sent_poi[pk][k] = bk; np = np + 1 end
     end
     if np > 0 then log("paint: -> " .. pk .. " modules of " .. np .. " workstations") end
+    sent_plt[pk] = sent_plt[pk] or {}
+    local plants, nl = host_plants(), 0
+    for k, v in pairs(plants) do
+      if sent_plt[pk][k] ~= v and ch.to_guest_quiet(pc, "plt|" .. k .. "|" .. v) then sent_plt[pk][k] = v; nl = nl + 1 end
+    end
+    for k in pairs(sent_plt[pk]) do
+      if not plants[k] and ch.to_guest_quiet(pc, "plt-|" .. k) then sent_plt[pk][k] = nil; nl = nl + 1 end
+    end
+    if nl > 0 then log("paint: -> " .. pk .. " " .. nl .. " plant changes") end
   end
 end
 
@@ -236,9 +270,10 @@ local function guest_texts(log)
   if n > 0 then log("paint: wrote " .. n .. " door signs") end
 end
 
-local pending_poi = {}
+local pending_poi, pending_poi_state = {}, {}
 function M.on_poi(log, body)
   local k, bk = body:match("^poi|([^|]+)|(.+)$")
+  if k then pending_poi_state[k] = bk:match("|(.*)$") ; bk = bk:match("^([^|]+)") end
   if k then pending_poi[k] = bk end
 end
 
@@ -254,11 +289,54 @@ local function guest_pois(log)
     local b = k and pending_poi[k] and builders[pending_poi[k]]
     if b then
       pcall(function() p.BuilderModule = b end)
+      local st, cat, item = (pending_poi_state[k] or ""):match("^(%d+),(%d+),(%d+)$")
+      if st then pcall(function()
+        local w = b.WorkstationComponent
+        w.WorkstationState = tonumber(st)
+        w.CurrentProductionItem.Category = tonumber(cat)
+        w.CurrentProductionItem.ItemId = tonumber(item)
+      end) end
       pcall(function() p:UpdateCurrentProduction() end)
       pending_poi[k] = nil; n = n + 1
     end
   end
   if n > 0 then log("paint: linked " .. n .. " workstations to their module") end
+end
+
+local plants, pending_plt = {}, {} -- key -> local actor; key -> spec (false = remove)
+function M.on_plt(log, body)
+  local k, spec = body:match("^plt|([^|]+)|(.+)$")
+  if k then pending_plt[k] = spec; return end
+  k = body:match("^plt%-|(.+)$")
+  if k then pending_plt[k] = false end
+end
+
+local function guest_plants(log)
+  if next(pending_plt) == nil then return end
+  local GS = StaticFindObject("/Script/Engine.Default__GameplayStatics")
+  local gs = FindFirstOf("Genesis_GameState_C")
+  if not (valid(GS) and valid(gs)) then return end
+  local n = 0
+  for k, spec in pairs(pending_plt) do
+    if valid(plants[k]) then pcall(function() plants[k]:K2_DestroyActor() end); plants[k] = nil end
+    if spec then
+      local path, p, y, r, sx, sy, sz = spec:match("^([^|]+)|([-%d.]+),([-%d.]+),([-%d.]+)|([-%d.]+),([-%d.]+),([-%d.]+)$")
+      local cls = path and (StaticFindObject(path) or safe(function() return LoadAsset(path) end))
+      local x, yy, z = k:match("^(-?%d+),(-?%d+),(-?%d+)$")
+      if valid(cls) and x then
+        local q = safe(function() return StaticFindObject("/Script/Engine.Default__KismetMathLibrary"):Quat_MakeFromEuler({ X = tonumber(r), Y = tonumber(p), Z = tonumber(y) }) end)
+        local t = { Translation = { X = tonumber(x), Y = tonumber(yy), Z = tonumber(z) },
+          Rotation = q or { X = 0, Y = 0, Z = 0, W = 1 }, Scale3D = { X = tonumber(sx), Y = tonumber(sy), Z = tonumber(sz) } }
+        local a = safe(function() return GS:FinishSpawningActor(GS:BeginDeferredActorSpawnFromClass(gs, cls, t, 1, nil), t) end)
+        if valid(a) then
+          pcall(function() a:K2_SetActorRotation({ Pitch = tonumber(p), Yaw = tonumber(y), Roll = tonumber(r) }, false) end)
+          plants[k] = a; n = n + 1
+        end
+      end
+    end
+    pending_plt[k] = nil
+  end
+  if n > 0 then log("paint: placed " .. n .. " plants") end
 end
 
 function M.on_vis(log, body)
@@ -420,6 +498,8 @@ function M.install(log)
     if role == "host" then pcall(host_tick, log, package.loaded["channel"])
     elseif role == "client" then
       pcall(init_doors, log)
+      local okl, errl = pcall(guest_plants, log)
+      if not okl then log("paint: plants error " .. tostring(errl)) end
       local okp, errp = pcall(guest_pois, log)
       if not okp then log("paint: workstations error " .. tostring(errp)) end
       local okt, errt = pcall(guest_texts, log)

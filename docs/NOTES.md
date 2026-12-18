@@ -656,3 +656,8 @@
 - v74 (`paint.lua`): the host sends `poi|workstation location|builder location` for each `AI_PoiWork_Player`; the guest sets `BuilderModule` to its builder at that location and calls `UpdateCurrentProduction` once (then the game's own tick keeps it up).
 - v74 result (two windows): host sent 13, guest linked 13; guest screens shown 3 / hidden 10, as on the host; the bridge's "BOUCLIERS" screen shows on the guest. No crash.
 - Not done: the 3 ferns (host-only actors, greenhouse game state). Not checked: the guest working at a station (production started from the guest), the item shown (the guest's replicated item id was 7 where the host's was 5).
+## 2026-12-18: workstation state and greenhouse plants (v75)
+- Workstations: the guest's replicated `WorkstationComponent` had another current item than the host (bridge item 7 vs 5). v75 adds `state,category,item` to `poi|`; the guest writes them into its builder's `WorkstationComponent` before `UpdateCurrentProduction`, and the host resends when they change.
+- Plants: `BP_Plant_*` (parent `BP_GreehousePlant_CLASS`) are spawned by host-only code; their BeginPlay only sets a cull distance. v75: the host sends `plt|x,y,z|class path|pitch,yaw,roll|scale` per plant and `plt-|x,y,z` when one goes; the guest spawns a local copy (`BeginDeferredActorSpawnFromClass` + `FinishSpawningActor`, then `K2_SetActorRotation`) and removes it again.
+- v75 result (two windows): bridge state 2 / category 31 / item 5 on both sides; 3 ferns placed on the guest with the host's location, rotation and scale. No crash.
+- Not checked: the plants' decaying look (not copied), plants added or removed during play, a production change during play.
