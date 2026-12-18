@@ -65,6 +65,8 @@ function M.install(log)
           local handled = false
           ExecuteInGameThread(function() handled = sy.on_host_message(log, body) end)
         end
+        local lk = package.loaded["locker"]
+        if lk and body:sub(1, 6) == "stock|" then ExecuteInGameThread(function() lk.on_stock(log, body) end); return end
         local list = body:match("^weap|(.*)$")
         local w = package.loaded["weapons"]
         if list and w then ExecuteInGameThread(function() w.give_local(log, list) end) end

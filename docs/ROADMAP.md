@@ -46,7 +46,8 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [ ] Guest PDA: host's unlocks and the detail panel (player state unlocks)
 - [x] Lockers for the guest: E opens the locker view (v56)
 - [x] Guest leaves the locker by walking away (> 400 units, as in solo; no key needed)
-- [ ] Locker takes by the guest happen only in its own world (turret case, weapons): run them on the host
+- [x] Locker takes by the guest done again on the host, host stock copied to the guest (v58: turret case, ammo pack)
+- [ ] Locker weapon pickup by the guest: coded (v58), not tested (no weapon in the test save's rack)
 - [x] Map (builder) for the guest opens and closes with TAB, run locally (v57)
 - [ ] Building from the guest's map (world changes must be made on the host)
 - [ ] Ship colours identical on both sides

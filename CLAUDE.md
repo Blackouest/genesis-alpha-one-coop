@@ -71,6 +71,7 @@ Names below are the ones used so far; check they still exist before relying on t
 - v55 (tested 2026-12-17): host/join buttons in the main menu (`menu.lua`), no key needed.
 - v56 (tested 2026-12-18): guest can focus and use screens and lockers; guest PDA opens (list only).
 - v57 (tested 2026-12-18): guest map (TAB) opens and closes, run locally; guest pause stays local.
+- v58 (tested 2026-12-18): guest locker takes (turret case, ammo) done again on the host, stock synced.
 - Next: test on two real PCs over a virtual LAN (Radmin VPN, owner's choice; kit ready, waiting for a
   second PC); later a relay on the owner's own dedicated game server.
   See `docs/ROADMAP.md` for the rest (lockers, PDA, map, auto-fire, slot-2 weapon, colours).
