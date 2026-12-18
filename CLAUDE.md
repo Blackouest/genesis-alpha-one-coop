@@ -81,6 +81,8 @@ Names below are the ones used so far; check they still exist before relying on t
 - v66 (tested 2026-12-18): modules built during play loaded on the guest with the host's instance names; host sync no longer stops in map mode.
 - v67 (tested 2026-12-18, host side): `build|` request from the guest built by the host (costs paid); the guest's map cannot pick a module yet (0 energy there).
 - v68 (tested 2026-12-18): the guest's map picks and places modules; the host checks the spot with a test brush, pays and builds.
+- v69 (tested 2026-12-18): demolition from the guest's map (hover and hold done by the mod, the host demolishes, lvl- removes the pieces).
+- Trap: UE4SS hooks on Blueprint functions run after them, and UFunction calls inside a hook return nothing: read properties only, do the rest in GT_delay.
 - Trap: map connection data (`BuildModeDivider` actors) exist only on the host: placement checks must run there.
 - Trap: UE4SS out params come back as a flat table of the struct's fields; arrays inside are Lua tables of params (`v:get()`).
 - Trap: the server drops a client that loads a level instance with another number than the host's (`_LevelInstance_N`).

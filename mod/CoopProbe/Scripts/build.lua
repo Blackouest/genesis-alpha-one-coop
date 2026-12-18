@@ -36,6 +36,54 @@ local function on_build(log, bc)
   if valid(cdo) then pcall(function() cdo.ModuleCountToLoad = 0 end) end
 end
 
+-- v69: the map's hover (CheckIfFocusedBuilderModule) traces under the mouse but only keeps a module whose
+-- StructureActor.ModuleStructure.IsLevelReady(); those actors exist only on the host, so on the guest nothing is
+-- ever hovered and nothing can be demolished. The guest picks the module itself: mouse ray
+-- (DeprojectMousePositionToWorld) against each builder actor's bounds, nearest hit.
+local function ray_box(o, d, org, ext)
+  local tmin, tmax = 0, 1e9
+  for _, a in ipairs({ "X", "Y", "Z" }) do
+    local lo, hi = org[a] - ext[a], org[a] + ext[a]
+    if math.abs(d[a]) < 1e-6 then
+      if o[a] < lo or o[a] > hi then return nil end
+    else
+      local t1, t2 = (lo - o[a]) / d[a], (hi - o[a]) / d[a]
+      if t1 > t2 then t1, t2 = t2, t1 end
+      tmin, tmax = math.max(tmin, t1), math.min(tmax, t2)
+      if tmin > tmax then return nil end
+    end
+  end
+  return tmin
+end
+
+local hovered
+local function guest_hover()
+  local pc = local_pc()
+  local bc = pc and safe(function() return pc.Pawn end)
+  if not valid(bc) then hovered = nil; return end
+  if safe(function() return bc.IsBuilderSelected end) ~= false or not safe(function() return pc.IsBuilderModeActive end, false) then
+    if valid(hovered) then pcall(function() hovered:UpdateModuleIsHovered(false) end) end
+    hovered = nil; return
+  end
+  local o, d = {}, {}
+  if not safe(function() return pc:DeprojectMousePositionToWorld(o, d) end, false) then return end
+  local best, bt
+  for _, b in ipairs(FindAllOf("BP_BUILDER_CLASS_C") or {}) do
+    local org, ext = {}, {}
+    -- the map's pieces sit near Z = -200000; class templates and leftovers sit at 0
+    if valid(b) and pcall(function() b:GetActorBounds(true, org, ext) end) and org.Z and org.Z < -100000 then
+      local t = ray_box(o, d, org, ext)
+      if t and (not bt or t < bt) then best, bt = b, t end
+    end
+  end
+  if best ~= hovered then
+    if valid(hovered) then pcall(function() hovered:UpdateModuleIsHovered(false) end) end
+    if best then pcall(function() best:UpdateModuleIsHovered(true) end) end
+    hovered = best
+  end
+  if best then pcall(function() bc.CurrentHoveredBuilder = best end) else pcall(function() bc.CurrentHoveredBuilder = nil end) end
+end
+
 local function hook_guest(log)
   local ok, err = pcall(function()
     RegisterHook(BUILDER .. ":BuildNewModule", function(ctx)
@@ -44,6 +92,49 @@ local function hook_guest(log)
     end)
   end)
   log("build: guest hook BuildNewModule -> " .. (ok and "ok" or tostring(err)))
+  -- v69: demolition. Holding X runs BuilderCharacter.StartToPressDestructionBtn (checks, sets
+  -- ModuleChoosenToDestruct and IsDestructingHold); after 2 s UpdateDestruction calls DestructModule ->
+  -- BuilderMenuLibrary.DestructModule, a host job that on the guest would destroy replicated actors and could
+  -- kill the player (SetCharacterDead, LostInSpace). Hooks here run after the function, too late to stop it,
+  -- so the guest takes over the hold: after StartToPress it notes the module and clears IsDestructingHold (the
+  -- game's countdown never runs), counts 2 s itself, and sends "del|module id|x,y,z" unless the key was
+  -- released (StopToPressDestructionBtn).
+  local hold
+  local ok2, err2 = pcall(function()
+    RegisterHook(BUILDER .. ":StartToPressDestructionBtn", function(ctx)
+      local bc = ctx:get()
+      if safe(function() return bc.IsDestructingHold end) ~= true then return end
+      local b = safe(function() return bc.ModuleChoosenToDestruct end)
+      pcall(function() bc.IsDestructingHold = false end)
+      if not valid(b) then return end
+      local me = { b = b, id = safe(function() return b.ModuleID end), t = 0 }
+      hold = me
+      GT_loop(100, function()
+        if hold ~= me then return true end
+        me.t = me.t + 0.1
+        pcall(function() bc.DestructionProgress = me.t end)
+        if me.t < 2 then return false end
+        hold = nil
+        pcall(function() bc:StopToPressDestructionBtn() end)
+        local l = safe(function() return b:K2_GetActorLocation() end)
+        if not (me.id and l) then log("build: could not read the module to demolish"); return true end
+        log("build: guest asks the host to demolish module " .. me.id .. string.format(" at %.0f,%.0f,%.0f", l.X, l.Y, l.Z))
+        local msg = string.format("del|%d|%f,%f,%f", me.id, l.X, l.Y, l.Z)
+        pcall(function() package.loaded["channel"].to_host(log, msg) end)
+        return true
+      end)
+    end)
+    RegisterHook(BUILDER .. ":StopToPressDestructionBtn", function() hold = nil end)
+  end)
+  log("build: guest hooks demolition hold -> " .. (ok2 and "ok" or tostring(err2)))
+  -- The game's hover check runs every frame and empties CurrentHoveredBuilder when its own trace finds no
+  -- "ready" module (always, on the guest); after it, put back the module guest_hover picked. Runs every frame
+  -- while the map is open: one property write, nothing else.
+  local function keep(ctx)
+    if hovered then pcall(function() ctx:get().CurrentHoveredBuilder = hovered end) end
+  end
+  local ok3, err3 = pcall(function() RegisterHook(BUILDER .. ":CheckIfFocusedBuilderModule", keep, keep) end)
+  log("build: guest hook CheckIfFocusedBuilderModule -> " .. (ok3 and "ok" or tostring(err3)))
   return ok
 end
 
@@ -134,6 +225,53 @@ pay_and_spawn = function(log, gs, id, lvl, tr, q, sc)
   if valid(gm) then pcall(function() gm.ModuleCountToLoad = gm.ModuleCountToLoad + 1 end) end
 end
 
+-- v69: the module the guest's map pointed at: same module id, builder actor within 2 units of its position
+-- (builder actors are replicated, their names differ between the two sides).
+local function demolish(log, body)
+  local id, pos = body:match("^del|(%-?%d+)|([^|]+)$")
+  if not id then log("build: bad request " .. body); return end
+  id, pos = tonumber(id), nums(pos)
+  local gs = FindFirstOf("Genesis_GameState_C")
+  -- The checks of BuilderCharacter.StartToPressDestructionBtn that use data the guest lacks, redone here:
+  -- bridge (type 10) never, a module powering down or damaged, the last module of type 2,
+  -- the engine (type 8) while the bridge's engine is running.
+  local function refused(b)
+    local ty = safe(function() return b.ShipStructureType end)
+    if ty == 10 then return "bridge" end
+    if safe(function() return b.IsPowerDown end) == true then return "powering down" end
+    if (safe(function() return b.DestructionLevel end, 0) or 0) >= 1 then return "damaged" end
+    if ty == 2 then
+      local n = 0
+      for _, o in ipairs(FindAllOf("BP_BUILDER_CLASS_C") or {}) do if safe(function() return o.ShipStructureType end) == 2 then n = n + 1 end end
+      if n <= 1 then return "last module of its kind" end
+    end
+    if ty == 8 then
+      local st = safe(function() return gs.BridgeModule.EngineStatus end)
+      if st == 1 or st == 2 or st == 3 then return "engine running" end
+    end
+  end
+  for _, b in ipairs(FindAllOf("BP_BUILDER_CLASS_C") or {}) do
+    if valid(b) and safe(function() return b.ModuleID end) == id then
+      local l = safe(function() return b:K2_GetActorLocation() end)
+      if l and math.abs(l.X - pos[1]) < 2 and math.abs(l.Y - pos[2]) < 2 and math.abs(l.Z - pos[3]) < 2 then
+        local why = refused(b)
+        if why then log("build: module " .. id .. " not demolished (" .. why .. ")"); return end
+        local ok, err = pcall(function() StaticFindObject(LIB):DestructModule(b, true, gs) end)
+        log("build: host demolished module " .. id .. " for the guest -> " .. (ok and "ok" or tostring(err)))
+        return
+      end
+    end
+  end
+  log("build: module " .. id .. " to demolish not found on the host")
+end
+
+function M.demolish_for_guest(log, sender, body)
+  ExecuteInGameThread(function()
+    local ok, err = pcall(demolish, log, body)
+    if not ok then log("build: error " .. tostring(err)) end
+  end)
+end
+
 function M.build_for_guest(log, sender, body)
   ExecuteInGameThread(function()
     local ok, err = pcall(build, log, body)
@@ -143,7 +281,7 @@ end
 
 function M.install(log)
   local ch = package.loaded["channel"]
-  if ch and ch.handlers then ch.handlers["build"] = M.build_for_guest end
+  if ch and ch.handlers then ch.handlers["build"] = M.build_for_guest; ch.handlers["del"] = M.demolish_for_guest end
   local tries = 0
   GT_loop(2000, function()
     if _G.COOP_ROLE ~= "client" then return _G.COOP_ROLE == "host" end
@@ -170,6 +308,11 @@ function M.install(log)
     if not valid(bc) or safe(function() return bc.IsBuildingPossible end) ~= false then return false end
     pcall(function() bc.IsBuildingPossible = true end)
     pcall(function() brush:UpdateCurrentBuilderBrushMesh(pc.CurrentSpaceShipLevel, true) end)
+    return false
+  end)
+  GT_loop(100, function()
+    if _G.COOP_ROLE ~= "client" then return _G.COOP_ROLE == "host" end
+    pcall(guest_hover)
     return false
   end)
   local said = false

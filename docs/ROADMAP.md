@@ -53,6 +53,7 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [ ] Locker weapon pickup by the guest: coded (v58), not tested (no weapon in the test save's rack)
 - [x] Map (builder) for the guest opens and closes with TAB, run locally (v57)
 - [x] Building from the guest's map (v67 host side, v68 guest map: the host checks place, costs and energy). Left: the guest's map shows 0 energy and empty storage, every spot green, refusals only in the log
+- [x] Demolition from the guest's map (v69: guest hover and 2 s hold done by the mod, the host demolishes, pieces removed on the guest with lvl-). Left: hold with the real X key not checked to the end, passages closing again not checked in the ship
 - [x] Ship colours identical on both sides (v62, host to guest)
 - [x] Painting the whole ship from the guest's PDA (works with v61 + v62: the game runs it on the server)
 - [ ] "Paint the module" from the guest's PDA (disabled: needs the module actor the guest lacks)
