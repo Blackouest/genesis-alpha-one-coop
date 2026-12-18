@@ -702,3 +702,12 @@
 - The HUD's message boxes (log lines, intercom) take ids from the game's tables (`GetLogMessageData`, `StructIntercomMessage`), not free text. v81 writes the text into `PlayerHudWidget.TextBlock_LogMessage1` (SetText + visible), again every 2 s while waiting, and clears it with `UpdateLogMessages`.
 - The host shows it itself when it waits, and sends `wait|1` / `wait|0` to a waiting guest.
 - v81 result (two windows): guest killed with the crew emptied -> "En attente d'un clone : ..." at the top left of the guest's screen; crew back -> promotion, message gone. Text without accents (accents through FText from Lua not tried).
+
+## 2026-12-18: third-person body for the other player (v82)
+- Player pawn meshes: `CharacterMesh0` = `sk_BodyMale` (body only, no head, no anim class, hidden, owner-no-see) and `Mesh2P` (first-person arms, only-owner-see) with the gloves; the other player was only a floating weapon.
+- Crew members: one `CharacterMesh0` each (`SK_CyberWarrior_Body` male, `SK_CyberWarrior_Female`, folder `/Game/Characters/AlienHumanoids/CyberWarrior/Meshes/Parts/`), 3 material instances, `HumanoidsAnimBP_C`, same `UE4_Mannequin_Skeleton` as the player's body. The engine function is `SetAnimClass` (no `SetAnimInstanceClass` in 4.23).
+- `HumanoidsAnimBP` takes its speed from a crew member: on a player pawn its `Speed`, `Direction`, `IsMoving` stay 0; written from Lua they hold.
+- v82 (`body.lua`, both windows): the other player's `CharacterMesh0` gets `SK_CyberWarrior_Body` (loaded by path), a crew member's materials when one wears that body, `HumanoidsAnimBP`, visible; every 100 ms the mod writes Speed (from the position change), Direction, IsMoving, IsOnShip and IsDead.
+- v82 result: host sees the guest as a whole crew body (head, suit), standing pose, legs moving when made to walk; on the guest the host's body is dressed and visible, its animation gets speed 200 / moving while the host moves (read in the guest's log; not seen on screen, see below).
+- Found: the guest's crew all show the default `sk_BodyMale` (crew looks are not replicated; the guest sees headless crew?). And at its start the guest is at 42,-155,319 on its side but 43,-213,261 on the host, where the host has open bridge space and the guest sees a corridor: the two ship layouts may not match around the bridge. Both to look at.
+- Not done: the weapon still floats at the first-person hand; same body for every player (not the captain's clone).

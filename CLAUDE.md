@@ -95,6 +95,7 @@ Names below are the ones used so far; check they still exist before relying on t
 - v79 (tested 2026-12-18): whole galaxy copied by the game's property definitions (`gxa|`); eight lists identical on both sides.
 - v80 (tested 2026-12-18): death rule for two players: with no crew left a dead player waits for a clone (`clones.lua`, hook on `GetCurrentGameMode`).
 - v81 (tested 2026-12-18): the player waiting for a clone sees a message (`wait|`).
+- v82 (tested 2026-12-18): the other player has a third-person body (`body.lua`: crew body, HumanoidsAnimBP fed with speed/direction).
 - Trap: Blueprint ubergraph temporaries (`Temp_bool_*`: DoOnce, Gate) cannot be read or written from UE4SS Lua.
 - Trap: never read text/object properties of game structs in bulk (crash in UE4SS); read nested arrays by index, not with nested `ForEach`.
 - Trap: never write a Lua table with nested arrays into a UE struct array in one go (crash); write scalars, then append inner elements one by one.

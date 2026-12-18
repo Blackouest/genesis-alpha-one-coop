@@ -17,7 +17,9 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [x] Door state sync (v65: guest doors initialised, then the game replicates IsOpening)
 - [x] Open passages between modules (v65: connection wall plugs hidden as on the host)
 - [x] Ship parts missing on the guest (v74 workstation screens, v75 production state and greenhouse plants)
-- [ ] Third-person body for remote players (player mesh is first-person only)
+- [x] Third-person body for remote players (v82: crew body and animation fed by the mod; weapon still at the first-person hand, same body for everyone)
+- [ ] Crew looks on the guest (all default sk_BodyMale there)
+- [ ] Guest start position differs between host and guest (42,-155,319 vs 43,-213,261; corridor vs bridge): check the ship layout around the bridge
 - [ ] Find what the guest's loading screen waits for (`LoadingScreen_Widget_C`), to replace the workaround
 - [x] Find why the host's screen goes black when the guest joins (HUD FadeOutBorder left opaque)
 - [ ] Separate save folder for test copies
