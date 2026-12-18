@@ -75,6 +75,7 @@ Names below are the ones used so far; check they still exist before relying on t
 - v59 (tested 2026-12-18): guest trigger sent as fire|1/fire|0; auto-fire works on both sides.
 - v60 (tested 2026-12-18): guest inventory slot sent as slot|n instead of the equipment keys.
 - v61 (tested 2026-12-18): full guest PDA (stand-in game mode while the PDA is in hand).
+- v62 (tested 2026-12-18): ship colours copied host to guest, mesh slot by mesh slot (`paint.lua`).
 - Trap: a client has no game mode, so every `GetCurrentGameMode` check (map, PDA, ...) fails on the guest.
 - Trap: both input events of one action (pressed/released) fire our hooks together; never trust which one ran.
 - Next: test on two real PCs over a virtual LAN (Radmin VPN, owner's choice; kit ready, waiting for a

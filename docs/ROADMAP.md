@@ -51,7 +51,8 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [ ] Locker weapon pickup by the guest: coded (v58), not tested (no weapon in the test save's rack)
 - [x] Map (builder) for the guest opens and closes with TAB, run locally (v57)
 - [ ] Building from the guest's map (world changes must be made on the host)
-- [ ] Ship colours identical on both sides
+- [x] Ship colours identical on both sides (v62, host to guest)
+- [ ] Painting the ship from the guest's PDA (the guest has no module actors)
 
 ### Stability
 - [x] No LoopAsync / ExecuteWithDelay (async-thread Lua crashed host and guest); timers on the game thread (v53)

@@ -73,6 +73,8 @@ function M.install(log)
         end
         local lk = package.loaded["locker"]
         if lk and body:sub(1, 6) == "stock|" then ExecuteInGameThread(function() lk.on_stock(log, body) end); return end
+        local pt = package.loaded["paint"]
+        if pt and body:sub(1, 4) == "col|" then pt.on_col(log, body); return end
         local list = body:match("^weap|(.*)$")
         local w = package.loaded["weapons"]
         if list and w then ExecuteInGameThread(function() w.give_local(log, list) end) end
