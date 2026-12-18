@@ -44,8 +44,10 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [x] Guest focus and Use on screens (v56: the game's interaction timers on the guest's pawn)
 - [x] Guest PDA opens with its entry list (v56)
 - [ ] Guest PDA: host's unlocks and the detail panel (player state unlocks)
-- [ ] Lockers for the guest (not tested yet)
-- [ ] Map (builder) for the guest: needs IsPlayerPromoted and a server-side Possess of its BuilderCharacter
+- [x] Lockers for the guest: E opens the locker view (v56)
+- [ ] Guest: key to leave the locker view (Escape is the pause menu)
+- [x] Map (builder) for the guest opens and closes with TAB, run locally (v57)
+- [ ] Building from the guest's map (world changes must be made on the host)
 - [ ] Ship colours identical on both sides
 
 ### Stability

@@ -29,7 +29,9 @@ Names below are the ones used so far; check they still exist before relying on t
 - The mod runs from `Win64\ue4ss\Mods\CoopProbe\Scripts\*.lua`. Per-instance logs `probe_HHMMSS.log`
   are written next to `Scripts`; `levels.txt` (host export) too. `noimpersonate.txt` must stay there.
   Create `debughooks.txt` there only to turn on the diagnostic hooks (they cost stability).
-- Second game window: `Win64\Lancer_fenetre.bat` (copy of `mod/Launch_second_window.bat`).
+- Game windows: `Win64\Lancer_fenetre.bat <suffix>` (copy of `mod/Launch_second_window.bat`); tests use
+  `CoopHost` and `CoopGuest`, each with its own save folder `%LOCALAPPDATA%\Genesis_EGS\Saved_<suffix>`.
+- Hot code: a `hot_host.lua` / `hot_client.lua` in the mod folder runs once in that window (`chunk(log)`).
 - Saves: `%LOCALAPPDATA%\Genesis_EGS\Saved` (backup in `<test copy>\_backup_saves_20261025`).
   Crash reports: `%LOCALAPPDATA%\Genesis_EGS\Saved\Crashes\*\CrashContext.runtime-xml`.
 - Extracted Blueprints and disassembly inputs: `<test copy>\_extract` (never publish).
@@ -67,7 +69,8 @@ Names below are the ones used so far; check they still exist before relying on t
   no slow motion on the host. v53 ran a join and five deaths without a crash.
 - v54 (tested 2026-12-17): ship layout sent over the network ("lvl|i|n|line"); the guest imports it, no crash.
 - v55 (tested 2026-12-17): host/join buttons in the main menu (`menu.lua`), no key needed.
-- v56 (tested 2026-12-18): guest can focus and use screens; guest PDA opens (list only). Map not yet.
+- v56 (tested 2026-12-18): guest can focus and use screens and lockers; guest PDA opens (list only).
+- v57 (tested 2026-12-18): guest map (TAB) opens and closes, run locally; guest pause stays local.
 - Next: test on two real PCs over a virtual LAN (Radmin VPN, owner's choice; kit ready, waiting for a
   second PC); later a relay on the owner's own dedicated game server.
   See `docs/ROADMAP.md` for the rest (lockers, PDA, map, auto-fire, slot-2 weapon, colours).

@@ -7,9 +7,9 @@ C'est un mod expérimental : des crashs sont possibles.
 1. FAIRE UNE COPIE DU JEU (ne pas modifier le vrai jeu)
    - Copie tout le dossier du jeu (par exemple C:\Program Files\Epic Games\GenesisAlphaOne)
      vers un autre dossier, par exemple C:\Jeux\GenesisCoop.
-   - Attention : la copie utilise les mêmes sauvegardes que le vrai jeu
-     (%LOCALAPPDATA%\Genesis_EGS\Saved\SaveGames). Fais une copie de ce dossier avant de jouer.
-     Le jeu efface la partie en cas de game over.
+   - Lance toujours la copie avec Jouer_coop.bat (étape 5) : elle a alors son propre dossier de
+     sauvegardes (%LOCALAPPDATA%\Genesis_EGS\Saved_Coop), copié depuis tes vraies sauvegardes au
+     premier lancement. Tes vraies sauvegardes ne sont jamais modifiées.
 
 2. INSTALLER LE MOD DANS LA COPIE
    - Copie le contenu du dossier "Win64" de ce kit dans :
@@ -26,7 +26,7 @@ C'est un mod expérimental : des crashs sont possibles.
      avec le Bloc-notes, remplace 127.0.0.1 par l'adresse Radmin de l'hôte, enregistre.
 
 5. JOUER
-   - Lance <ta copie>\Genesis_EGS\Binaries\Win64\Genesis-Win64-Shipping.exe
+   - Lance <ta copie>\Genesis_EGS\Binaries\Win64\Jouer_coop.bat
      (une fenêtre de console UE4SS s'ouvre aussi : c'est normal, ne la ferme pas).
    - Un message "Échec de la connexion au service en ligne" s'affiche : clique sur Continuer.
    - Attends que l'hôte soit en jeu (il a cliqué sur "HÉBERGER (CO-OP)").
@@ -36,7 +36,7 @@ C'est un mod expérimental : des crashs sont possibles.
 EN CAS DE PROBLÈME
    - Envoie à l'hôte le fichier probe_HHMMSS.log le plus récent de
      <ta copie>\Genesis_EGS\Binaries\Win64\ue4ss\Mods\CoopProbe\
-   - Et, en cas de crash, le dossier le plus récent de %LOCALAPPDATA%\Genesis_EGS\Saved\Crashes\
+   - Et, en cas de crash, le dossier le plus récent de %LOCALAPPDATA%\Genesis_EGS\Saved_Coop\Crashes\
 
 POUR L'HÔTE (pas pour l'invité)
    - Dans le menu principal, clique sur "HÉBERGER (CO-OP)" : ta partie se charge et s'ouvre aux invités.

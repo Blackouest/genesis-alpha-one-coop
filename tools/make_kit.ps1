@@ -23,11 +23,12 @@ $base = Split-Path $mod
 Set-Content "$base\host.txt" "127.0.0.1" -NoNewline   # the friend replaces it with the host's Radmin address
 New-Item -ItemType File "$base\noimpersonate.txt" | Out-Null
 Copy-Item "$repo\docs\LISEZMOI_kit.txt" "$Out\LISEZMOI.txt"
+Copy-Item "$repo\mod\Jouer_coop.bat" $win64   # own save folder, the real saves stay untouched
 
 # Self-check: everything the game needs is there, nothing personal slipped in
 foreach ($f in "Win64\dwmapi.dll", "Win64\ue4ss\UE4SS.dll", "Win64\ue4ss\UE4SS-settings.ini",
                "Win64\ue4ss\Mods\mods.txt", "Win64\ue4ss\Mods\CoopProbe\Scripts\main.lua",
-               "Win64\ue4ss\Mods\CoopProbe\host.txt", "Win64\ue4ss\Mods\CoopProbe\noimpersonate.txt", "LISEZMOI.txt") {
+               "Win64\ue4ss\Mods\CoopProbe\host.txt", "Win64\ue4ss\Mods\CoopProbe\noimpersonate.txt", "Win64\Jouer_coop.bat", "LISEZMOI.txt") {
   if (-not (Test-Path "$Out\$f")) { throw "missing in kit: $f" }
 }
 $leaks = Get-ChildItem -Recurse $Out -File | ? { $_.Extension -in ".log", ".sav" -or $_.Name -like "levels.txt" }

@@ -8,7 +8,9 @@ local CLASSES = {
 M.installed = false
 
 -- Actions the engine already replicates (movement, look, crouch/jump through CharacterMovement) or that are UI noise
-local SKIP = { "ChangeInputType", "KeyboardAnyKeyConfirm", "PC_Move", "PC_Look", "PC_Turn", "PC_Jump", "PC_Crouch", "Sprint", "Gamepad" }
+local SKIP = { "ChangeInputType", "KeyboardAnyKeyConfirm", "PC_Move", "PC_Look", "PC_Turn", "PC_Jump", "PC_Crouch", "Sprint", "Gamepad",
+  -- v56c: local UI only (pause menu, terminal / locker / PDA navigation, cheats): forwarding PauseGame opened the host's pause menu
+  "PauseGame", "Terminal", "Cheat" }
 M.forwarded = 0
 
 local function skip(name)
@@ -23,6 +25,12 @@ function M.on_action(log, short, name, selfp)
   log("ACTION " .. short .. "." .. name .. (mine and "" or " (not local)"))
   -- guest: forward its own pawn's actions to the host
   if _G.COOP_ROLE == "client" and mine and short == "Eden_PlayerCharacter_C" then
+    -- v57: the map runs on the guest's machine (map.lua), nothing to do on the host
+    if name:find("ActivateBuilderMode", 1, true) then
+      local map = package.loaded["map"]
+      if map then local ok, err = pcall(map.open, log); if not ok then log("map: error " .. tostring(err)) end end
+      return
+    end
     local ch = package.loaded["channel"]
     if ch then ch.to_host(log, "act|" .. name); M.forwarded = M.forwarded + 1 end
     local fd = package.loaded["firediag"]

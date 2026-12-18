@@ -180,6 +180,7 @@ local auto = require("auto")
 local channel = require("channel")
 channel.install(log)
 local actions = require("actions")
+require("map")
 RegisterKeyBind(Key.F6, function()
   ExecuteInGameThread(function()
     actions.install(log)
@@ -190,6 +191,7 @@ local weapons = require("weapons")
 local impersonate = require("impersonate")
 local sync = require("sync")
 local firediag = require("firediag")
+log("loaded v57: map (builder) on the guest run locally (ClientRestart); pause and terminal input stay local")
 log("loaded v56: guest pawn runs the game's interaction timers (focus for lockers / screens)")
 log("loaded v55b: menu buttons built like the game's entries (background, size)")
 log("loaded v55: Host / Join buttons in the main menu (role picked per window, save loaded, then the F9/F8 flow)")
@@ -242,3 +244,18 @@ log("loaded v5 (deep dump on F7, F6 = recover camera)")
 log("loaded v4 (role lock). F7 = probe, F8 = join, F9 = host. Keys reach every game window; first F9 makes a window host, first F8 makes it client.")
 -- v55: Host / Join buttons in the main menu (after GT_loop is defined)
 require("menu").install(log, become_host, become_client, function() return ROLE end)
+-- v57: dev hot-run. A file hot_host.lua / hot_client.lua next to Scripts runs once in the window with that
+-- role (as a function of log), then is renamed .done. Saves restarting both windows to ask one question.
+GT_loop(1000, function()
+  if not ROLE then return false end
+  local f = COOP_BASE .. "hot_" .. ROLE .. ".lua"
+  if exists(f) then
+    os.remove(f .. ".done") -- rename fails on Windows when the target exists
+    os.rename(f, f .. ".done")
+    local chunk, err = loadfile(f .. ".done")
+    if not chunk then log("hot: " .. tostring(err)) else
+      local ok, e = pcall(chunk, log); log("hot: ran " .. f .. " -> " .. (ok and "ok" or tostring(e)))
+    end
+  end
+  return false
+end)
