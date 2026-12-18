@@ -82,6 +82,8 @@ Names below are the ones used so far; check they still exist before relying on t
 - v67 (tested 2026-12-18, host side): `build|` request from the guest built by the host (costs paid); the guest's map cannot pick a module yet (0 energy there).
 - v68 (tested 2026-12-18): the guest's map picks and places modules; the host checks the spot with a test brush, pays and builds.
 - v69 (tested 2026-12-18): demolition from the guest's map (hover and hold done by the mod, the host demolishes, lvl- removes the pieces).
+- v70 (tested 2026-12-18): the host's ship numbers (energy, storage, cabins...) shown and used on the guest (`shipstats.lua`).
+- Trap: out values of a Blueprint function can be replaced in its (post) hook with `param:set(v)`; from Lua, pass one table per out value.
 - Trap: UE4SS hooks on Blueprint functions run after them, and UFunction calls inside a hook return nothing: read properties only, do the rest in GT_delay.
 - Trap: map connection data (`BuildModeDivider` actors) exist only on the host: placement checks must run there.
 - Trap: UE4SS out params come back as a flat table of the struct's fields; arrays inside are Lua tables of params (`v:get()`).

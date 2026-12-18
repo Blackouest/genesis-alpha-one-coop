@@ -65,6 +65,11 @@ function M.install(log)
           if lv then lv.on_line(log, body) end
           return
         end
+        if body:sub(1, 5) == "stat|" then
+          local st = package.loaded["shipstats"]
+          if st then st.on_stat(log, body) end
+          return
+        end
         log("channel <- host '" .. body .. "'")
         local sy = package.loaded["sync"]
         if sy then

@@ -320,9 +320,13 @@ function M.install(log)
     if _G.COOP_ROLE ~= "client" then return _G.COOP_ROLE == "host" end
     local gs = FindFirstOf("Genesis_GameState_C")
     if not valid(gs) then return false end
-    if safe(function() return gs.IsRessourceCheatActive end) ~= true then
-      pcall(function() gs.IsRessourceCheatActive = true end)
-      if not said then log("build: guest map allowed to pick modules (the host checks the costs)"); said = true end
+    -- v70: once the host's numbers arrive (shipstats.lua) the guest's check uses them, the flag goes off
+    local st = package.loaded["shipstats"]
+    local want = not (st and st.stats)
+    if safe(function() return gs.IsRessourceCheatActive end) ~= want then
+      pcall(function() gs.IsRessourceCheatActive = want end)
+      if want and not said then log("build: guest map allowed to pick modules (the host checks the costs)"); said = true end
+      if not want then log("build: guest map checks costs with the host's numbers") end
     end
     return false
   end)
