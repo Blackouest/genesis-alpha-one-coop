@@ -740,3 +740,20 @@
   the guest holds 11,20 with 20 in hand. In that run the list was written by hand on the guest (the first `rack|` arrived before its
   pawn existed: the retry was added after). Run again with the retry: guest log "weapon rack from host 11,20,21,0 -> 11,20,21,0" at the join, no hand step.
 - Not done: both players share one list (the host's); firing the picked weapon from the guest not checked.
+
+## 2026-12-18: aliens with two players (v85)
+- Aliens are replicated actors: an alien made on the host appears on the guest at the same spot, with its mesh and animation, and
+  its moves follow. Its `Health` is not replicated (host 70, guest 100): cosmetic for now.
+- Make aliens the game's way: `AlienLibrary.SpawnAlien(AlienId, Transform, BreedOutReason, IsLoaded, ForceAlienAbility,
+  ForceSpawner, WorldContext, out AlienCharacter)` (ids 1..40 seen: 1 Arachnoid02, 10 Cave01, 13 Tyranopode01, 22 EclipseGhost01,
+  29-32 Tier1Spore, ...). An actor spawned from its class alone has no stats and stays idle; spawning 39 aliens and destroying them
+  with `K2_DestroyActor` was followed by a host crash (ntdll only): use the game's own removal if this is needed again.
+- A real alien sabotages first (behavior 6: fuse boxes, doors) and ignores both players standing 200 away; same for host and guest.
+- Target choice (`AlienMainControllerCLASS.FindEnemy`): among the perceived enemies it takes the nearest, but keeps player 0
+  (`GetPlayerCharacter(0)`, the host on the host) whenever it is perceived within 1800. In a post-hook its `NewEnemy` out value
+  reads as an invalid object, but can be set.
+- v85 (`aliens.lua`, host): after `FindEnemy`, when the host is perceived within 1800 and a living perceived player is nearer, that
+  player becomes `NewEnemy` (`EnemyChanged` true). The host's pawn address is found every 2 s outside the hook.
+- v85 result (direct calls of `FindEnemy` with both players perceived): alien 150 from the guest and 526 from the host -> the guest
+  (set by the hook); alien 150 from the host and 526 from the guest -> the host (the game's own choice).
+- Not checked: the guest's shots hurting an alien (the alien kept running off behind consoles), an alien hitting the guest.

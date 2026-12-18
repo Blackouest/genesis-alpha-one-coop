@@ -98,6 +98,9 @@ Names below are the ones used so far; check they still exist before relying on t
 - v82 (tested 2026-12-18): the other player has a third-person body (`body.lua`: crew body, HumanoidsAnimBP fed with speed/direction).
 - v83 (tested 2026-12-18): the crew look as on the host on the guest (`crw|`, `body.lua`).
 - v84 (tested 2026-12-18): the guest's locker offers the host's weapons and taking one reaches the host (`rack|`, `locker.lua`).
+- v85 (tested 2026-12-18): aliens target the nearest player instead of always the host (`aliens.lua`, hook on `FindEnemy`).
+- Trap: in a post-hook, an object out value reads as invalid but can be set with `param:set(v)`.
+- Trap: make aliens with `AlienLibrary.SpawnAlien(id, ...)`; never destroy them with `K2_DestroyActor` (host crash followed).
 - Trap: on a StaticMeshComponent, `SkeletalMesh` reads as a non-nil empty object: pick the mesh field by component type.
 - Trap: Blueprint ubergraph temporaries (`Temp_bool_*`: DoOnce, Gate) cannot be read or written from UE4SS Lua.
 - Trap: never read text/object properties of game structs in bulk (crash in UE4SS); read nested arrays by index, not with nested `ForEach`.
