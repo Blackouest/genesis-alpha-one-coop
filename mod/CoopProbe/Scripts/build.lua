@@ -48,6 +48,7 @@ local function hook_guest(log)
 end
 
 ------------------------------------------------------------------ host
+local check_place, pay_and_spawn
 local function nums(s) local t = {}; for v in s:gmatch("[^,]+") do t[#t + 1] = tonumber(v) end; return t end
 
 local function build(log, body)
@@ -56,11 +57,46 @@ local function build(log, body)
   id, lvl, tr, q, sc = tonumber(id), tonumber(lvl), nums(tr), nums(q), nums(sc)
   local gs = FindFirstOf("Genesis_GameState_C")
   if not valid(gs) then return end
+  check_place(log, gs, id, tr, q, sc, function() pay_and_spawn(log, gs, id, lvl, tr, q, sc) end)
+end
+
+-- The map's own check (BP_PlayerController tick): CheckIsNotOverlapping and ModuleBuilder.HasBuilderBrushConnection
+-- on the brush. On the guest it always says "no connection": the connection data (BuildModeDivider actors,
+-- 38 on the host, none on the guest) exist only on the host. So the host spawns a brush of the same class at
+-- the guest's transform, waits for its overlaps, asks the same two questions, and destroys it.
+-- shortcut: lifts (structure type 5, CheckLiftConnection) are refused when they have no plain connection.
+check_place = function(log, gs, id, tr, q, sc, ok_fn)
+  local o = {}
+  pcall(function() StaticFindObject(LIB):ReturnBuilderBrushFromType(id, gs, o) end)
+  local cls = o.BuilderClass
+  local GS = StaticFindObject("/Script/Engine.Default__GameplayStatics")
+  if not (valid(cls) and valid(GS)) then log("build: no brush class for module " .. id .. ", not built"); return end
+  local t = { Translation = { X = tr[1], Y = tr[2], Z = tr[3] }, Rotation = { X = q[1], Y = q[2], Z = q[3], W = q[4] },
+    Scale3D = { X = sc[1], Y = sc[2], Z = sc[3] } }
+  local b = safe(function() return GS:FinishSpawningActor(GS:BeginDeferredActorSpawnFromClass(gs, cls, t, 1, nil), t) end)
+  if not valid(b) then log("build: could not place a test brush, not built"); return end
+  pcall(function() b:InitializeBuilderBrush() end)
+  GT_delay(300, function()
+    local ov = {}
+    pcall(function() b:CheckIsNotOverlapping(ov) end)
+    local conn = safe(function() return b:HasBuilderBrushConnection() end, false)
+    pcall(function() b:K2_DestroyActor() end)
+    if ov.IsOverlapping ~= false or conn ~= true then
+      log("build: module " .. id .. " refused by the host's map check (connected=" .. tostring(conn) .. ", overlapping=" .. tostring(ov.IsOverlapping) .. ")")
+    else
+      local ok, err = pcall(ok_fn)
+      if not ok then log("build: error " .. tostring(err)) end
+    end
+    return true
+  end)
+end
+
+pay_and_spawn = function(log, gs, id, lvl, tr, q, sc)
   -- 1. costs, as BuildNewModule (CheckResourceCosts, RemoveItemsFromStorage). ReturnModuleFromID fills the out
   -- table with the struct's fields; MaterialCosts comes back as a Lua table of params ({ElementID, Amount}).
   -- Element 502 is energy: checked against GetAvailableEnergy, never taken from storage (the game skips it too).
   -- Materials are checked and taken one by one with numbers only (passing the cost table back to
-  -- RemoveItemsFromStorage stopped the host's Lua runner in a test).
+  -- RemoveItemsFromStorage crashed the host in a test).
   local info = {}
   local okc, errc = pcall(function() StaticFindObject(LIB):ReturnModuleFromID(id, gs, info) end)
   local list = okc and info.MaterialCosts_9_C704614A45A5E5CA4C63B0992AAB09FB
@@ -115,6 +151,37 @@ function M.install(log)
     -- the class loads with the guest's world
     if StaticFindObject(BUILDER) then return hook_guest(log) end
     return tries > 120
+  end)
+  -- The guest's map checks materials with EnergyLibrary.CheckResourceCosts against its own game state,
+  -- whose storage is empty, and refuses every module. That function answers "enough" when
+  -- GameState.IsRessourceCheatActive is set, so the guest's local copy gets it; the host still checks
+  -- and pays (build_for_guest). shortcut: the guest's map shows any module as affordable, upgrade by
+  -- copying the host's storage to the guest.
+  -- The map's placement check fails on the guest (no connection data, see check_place), so the guest's
+  -- builder keeps IsBuildingPossible set and the brush green while a brush is out; the host decides.
+  -- shortcut: the guest sees every spot as buildable, a refused build only shows in the log. Upgrade: send the
+  -- brush position to the host and show its answer.
+  GT_loop(100, function()
+    if _G.COOP_ROLE ~= "client" then return _G.COOP_ROLE == "host" end
+    local pc = local_pc()
+    local brush = pc and safe(function() return pc.CurrentBuilderBrush end)
+    if not valid(brush) then return false end
+    local bc = safe(function() return pc.Pawn end)
+    if not valid(bc) or safe(function() return bc.IsBuildingPossible end) ~= false then return false end
+    pcall(function() bc.IsBuildingPossible = true end)
+    pcall(function() brush:UpdateCurrentBuilderBrushMesh(pc.CurrentSpaceShipLevel, true) end)
+    return false
+  end)
+  local said = false
+  GT_loop(2000, function()
+    if _G.COOP_ROLE ~= "client" then return _G.COOP_ROLE == "host" end
+    local gs = FindFirstOf("Genesis_GameState_C")
+    if not valid(gs) then return false end
+    if safe(function() return gs.IsRessourceCheatActive end) ~= true then
+      pcall(function() gs.IsRessourceCheatActive = true end)
+      if not said then log("build: guest map allowed to pick modules (the host checks the costs)"); said = true end
+    end
+    return false
   end)
   log("build: installed")
 end
