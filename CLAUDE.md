@@ -92,6 +92,8 @@ Names below are the ones used so far; check they still exist before relying on t
 - v77 (tested 2026-12-18): terminals and module actors linked on the guest; tractor beam from the guest's terminal, refused while the guest's galaxy differs (`tb|`, `tbs|`).
 - Trap: the guest's galaxy is its own (random, built in its LoadGame map); anything that reads the galaxy differs on the guest.
 - v78 (tested 2026-12-18): the host's galaxy (suns, planets) and ship position copied to the guest (`galaxy.lua`, `gxy|`, `gxp|`).
+- v79 (tested 2026-12-18): whole galaxy copied by the game's property definitions (`gxa|`); eight lists identical on both sides.
+- Trap: never read text/object properties of game structs in bulk (crash in UE4SS); read nested arrays by index, not with nested `ForEach`.
 - Trap: never write a Lua table with nested arrays into a UE struct array in one go (crash); write scalars, then append inner elements one by one.
 - Trap: out values of a Blueprint function can be replaced in its (post) hook with `param:set(v)`; from Lua, pass one table per out value.
 - Trap: UE4SS hooks on Blueprint functions run after them, and UFunction calls inside a hook return nothing: read properties only, do the rest in GT_delay.
