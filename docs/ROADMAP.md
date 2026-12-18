@@ -53,7 +53,7 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [x] Lockers for the guest: E opens the locker view (v56)
 - [x] Guest leaves the locker by walking away (> 400 units, as in solo; no key needed)
 - [x] Locker takes by the guest done again on the host, host stock copied to the guest (v58: turret case, ammo pack)
-- [ ] Locker weapon pickup by the guest: coded (v58), not tested (no weapon in the test save's rack)
+- [x] Locker weapon pickup by the guest (v84: host's `WeaponRack` list copied to the guest, swap sent as `take|w|`)
 - [x] Map (builder) for the guest opens and closes with TAB, run locally (v57)
 - [x] Building from the guest's map (v67 host side, v68 guest map: the host checks place, costs and energy). v71: the guest's brush is green or red from the host's check
 - [x] Ship numbers on the guest (v70: energy, storage, deposit, biomass, cabins, shield, hyperdrive, element amounts sent by the host; module counts from native GetModuleNum still 0)

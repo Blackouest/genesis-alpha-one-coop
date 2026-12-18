@@ -726,3 +726,17 @@
 - v83 result: four crew members identical on both sides (body, suit materials, head and its materials, research mask). Checked in
   both logs; not seen on the guest's screen (test teleports put the guest's camera in walls).
 - Trap: on a `StaticMeshComponent`, reading `SkeletalMesh` gives a non-nil empty object; pick the field by component type.
+
+## 2026-12-18: weapon pickup in the locker for the guest (v84)
+- How the locker offers weapons (`BP_WeaponRackClass.ActivateWeaponRack`): it reads player 0's `Genesis_PlayerState.WeaponRack`
+  (4 weapon ids, 0 = empty) and spawns one `BP_Pickup_CLASS` (`BP_PickupSrRifle`, ...) per id. Taking one
+  (`Eden_PlayerCharacter.CollectPickupItem`) swaps it with the weapon in hand (`AddEquipmentToInventory`, `ChangeCurrentEquipment`)
+  and destroys the pickup; the list is not changed. A weapon already held cannot be taken.
+- Host's list `11,20,21,0`; the guest's own PlayerState (and the host's copy of it) `0,0,0,0`: the guest's locker showed no weapon.
+- v84 (`locker.lua`): the host sends its list as `rack|id,id,id,id` when it changes; the guest keeps it and writes it into its own
+  PlayerState every 0.5 s while they differ (the first message can arrive before the guest's pawn exists).
+- v84 result (two windows): the guest's locker shows pistol, laser rifle and shotgun; aimed at the rifle, "[E] RAMASSER Fusil laser",
+  E: the guest holds weapon 20 in slot 2 (240 ammo), sends `take|w|2|20`, host "guest weapon slot 2 = 20 -> ok", the host's copy of
+  the guest holds 11,20 with 20 in hand. In that run the list was written by hand on the guest (the first `rack|` arrived before its
+  pawn existed: the retry was added after, checked by syntax only).
+- Not done: both players share one list (the host's); firing the picked weapon from the guest not checked.

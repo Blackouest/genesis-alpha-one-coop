@@ -95,6 +95,7 @@ function M.install(log)
         end
         local lk = package.loaded["locker"]
         if lk and body:sub(1, 6) == "stock|" then ExecuteInGameThread(function() lk.on_stock(log, body) end); return end
+        if lk and body:sub(1, 5) == "rack|" then ExecuteInGameThread(function() lk.on_rack(log, body) end); return end
         local pt = package.loaded["paint"]
         if pt and body:sub(1, 4) == "col|" then pt.on_col(log, body); return end
         if pt and body:sub(1, 4) == "vis|" then pt.on_vis(log, body); return end

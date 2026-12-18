@@ -80,9 +80,29 @@ function M.on_stock(log, body)
   log("locker: stock from host t=" .. tostring(nt) .. " b=" .. tostring(nb) .. " ammo=" .. table.concat(na, ","))
 end
 
+-- v84: the weapons a locker offers are the player's own PlayerState.WeaponRack (4 weapon ids, 0 = empty),
+-- read from player 0 when the locker opens; taking one swaps it with the weapon in hand and leaves the list
+-- as it is. The guest's list is empty (its PlayerState is not the host's), so the host sends its own list as
+-- "rack|id,id,id,id" and the guest copies it into its own PlayerState: both share the ship's locker.
+-- kept and written again by guest_tick whenever the guest's list differs (its pawn may not exist yet, or a
+-- respawn gives it a new PlayerState)
+local rack = nil
+function M.on_rack(log, body) rack = body:sub(6) end
+
+local function apply_rack(log, me)
+  local ps = safe(function() return me.PlayerState end)
+  if not (rack and valid(ps)) or table.concat(arr(ps.WeaponRack), ",") == rack then return end
+  local ids = {}
+  for v in rack:gmatch("[^,]+") do ids[#ids + 1] = tonumber(v) end
+  local ok, err = pcall(function() ps.WeaponRack = ids end)
+  log("locker: weapon rack from host " .. rack .. " -> " .. (ok and table.concat(arr(ps.WeaponRack), ",") or tostring(err)))
+  if not ok then rack = nil end
+end
+
 local function guest_tick(log, ch)
   local g, me = gi(), local_pawn()
   if not (g and me) then return end
+  apply_rack(log, me)
   local t, b, a = stock(g)
   local w = { weapon_id(me, 1), weapon_id(me, 2) }
   if not base then base = { t = t, b = b, a = a, w = w }; return end
@@ -106,10 +126,13 @@ local function host_tick(log, ch)
   if not g then return end
   local t, b, a = stock(g)
   local msg = "stock|" .. tostring(t) .. "|" .. tostring(b) .. "|" .. table.concat(a, ",")
+  local me = local_pawn()
+  local rack = "rack|" .. table.concat(arr(safe(function() return me.PlayerState.WeaponRack end)), ",")
   for _, pc in ipairs(FindAllOf("BP_PlayerController_EdenAlpha_C") or {}) do
     if valid(pc) and not safe(function() return pc:IsLocalController() end, true) then
       local k = safe(function() return pc:GetFName():ToString() end, "?")
       if sent[k] ~= msg and ch.to_guest_quiet(pc, msg) then sent[k] = msg; log("locker: -> " .. k .. " " .. msg) end
+      if rack ~= "rack|" and sent[k .. "r"] ~= rack and ch.to_guest_quiet(pc, rack) then sent[k .. "r"] = rack; log("locker: -> " .. k .. " " .. rack) end
     end
   end
 end

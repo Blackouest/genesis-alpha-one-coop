@@ -97,6 +97,7 @@ Names below are the ones used so far; check they still exist before relying on t
 - v81 (tested 2026-12-18): the player waiting for a clone sees a message (`wait|`).
 - v82 (tested 2026-12-18): the other player has a third-person body (`body.lua`: crew body, HumanoidsAnimBP fed with speed/direction).
 - v83 (tested 2026-12-18): the crew look as on the host on the guest (`crw|`, `body.lua`).
+- v84 (tested 2026-12-18): the guest's locker offers the host's weapons and taking one reaches the host (`rack|`, `locker.lua`).
 - Trap: on a StaticMeshComponent, `SkeletalMesh` reads as a non-nil empty object: pick the mesh field by component type.
 - Trap: Blueprint ubergraph temporaries (`Temp_bool_*`: DoOnce, Gate) cannot be read or written from UE4SS Lua.
 - Trap: never read text/object properties of game structs in bulk (crash in UE4SS); read nested arrays by index, not with nested `ForEach`.
