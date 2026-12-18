@@ -711,3 +711,18 @@
 - v82 result: host sees the guest as a whole crew body (head, suit), standing pose, legs moving when made to walk; on the guest the host's body is dressed and visible, its animation gets speed 200 / moving while the host moves (read in the guest's log; not seen on screen, see below).
 - Found: the guest's crew all show the default `sk_BodyMale` (crew looks are not replicated; the guest sees headless crew?). And at its start the guest is at 42,-155,319 on its side but 43,-213,261 on the host, where the host has open bridge space and the guest sees a corridor: the two ship layouts may not match around the bridge. Both to look at.
 - Not done: the weapon still floats at the first-person hand; same body for every player (not the captain's clone).
+
+## 2026-12-18: guest start position, crew looks on the guest (v83)
+- Guest position gap (42,-155,319 on the guest vs 43,-213,261 on the host in the v82 test): not reproduced in a fresh run. The guest
+  starts at 43,-315,98 on both sides; a teleport made on the guest alone is undone by the server at once; a teleport made by the host
+  lands at the same spot on both sides. A host teleport onto a spot with no floor sends the guest falling out of the ship
+  (Z -90000, both sides agree). The gap was most likely left by test teleports in that session; nothing changed in the mod.
+- Crew looks: on the host each crew member has `CharacterMesh0` = `SK_CyberWarrior_Body` or `_Female` with three material
+  instances (dynamic, no parameters: their parent is enough), a `Head` (`sm_spaceman_head` or `sm_HumanfemaleHead`) and a `Helmet`
+  (empty, or `researchmask` for a researcher). On the guest they keep the class defaults: `sk_BodyMale`, `M_CrewSuitMain`, a
+  `mask_simple` helmet. Crew actors are replicated and stand at the same spot on both sides.
+- v83 (`body.lua`): the host sends `crw|x|y|CharacterMesh0=mesh:mat,mat;Head=...;Helmet=...` per crew member when the looks change
+  (and every 30 s); the guest dresses the crew member nearest that spot (within 300).
+- v83 result: four crew members identical on both sides (body, suit materials, head and its materials, research mask). Checked in
+  both logs; not seen on the guest's screen (test teleports put the guest's camera in walls).
+- Trap: on a `StaticMeshComponent`, reading `SkeletalMesh` gives a non-nil empty object; pick the field by component type.

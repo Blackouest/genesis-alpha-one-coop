@@ -77,6 +77,11 @@ function M.install(log)
           if gx then gx.on_msg(log, body) end
           return
         end
+        if body:sub(1, 4) == "crw|" then
+          local bd = package.loaded["body"]
+          if bd then bd.on_crw(log, body) end
+          return
+        end
         if body:sub(1, 5) == "stat|" then
           local st = package.loaded["shipstats"]
           if st then st.on_stat(log, body) end
