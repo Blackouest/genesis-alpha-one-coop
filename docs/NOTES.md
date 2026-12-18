@@ -738,5 +738,5 @@
 - v84 result (two windows): the guest's locker shows pistol, laser rifle and shotgun; aimed at the rifle, "[E] RAMASSER Fusil laser",
   E: the guest holds weapon 20 in slot 2 (240 ammo), sends `take|w|2|20`, host "guest weapon slot 2 = 20 -> ok", the host's copy of
   the guest holds 11,20 with 20 in hand. In that run the list was written by hand on the guest (the first `rack|` arrived before its
-  pawn existed: the retry was added after, checked by syntax only).
+  pawn existed: the retry was added after). Run again with the retry: guest log "weapon rack from host 11,20,21,0 -> 11,20,21,0" at the join, no hand step.
 - Not done: both players share one list (the host's); firing the picked weapon from the guest not checked.
