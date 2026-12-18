@@ -10,7 +10,10 @@ M.installed = false
 -- Actions the engine already replicates (movement, look, crouch/jump through CharacterMovement) or that are UI noise
 local SKIP = { "ChangeInputType", "KeyboardAnyKeyConfirm", "PC_Move", "PC_Look", "PC_Turn", "PC_Jump", "PC_Crouch", "Sprint", "Gamepad",
   -- v56c: local UI only (pause menu, terminal / locker / PDA navigation, cheats): forwarding PauseGame opened the host's pause menu
-  "PauseGame", "Terminal", "Cheat" }
+  "PauseGame", "Terminal", "Cheat",
+  -- v60: equipment keys fire both their input events at once (equip then holster on the host): the
+  -- guest sends its resulting inventory slot instead (slot|n, below)
+  "SelectWeapon", "Holster", "Multitool", "EquipSentryGun", "EquipEnergyBarrier" }
 M.forwarded = 0
 
 local function skip(name)
@@ -70,6 +73,35 @@ function M.run_for_guest(log, sender_pc, name)
   end
   log("act: ran " .. name .. " on guest pawn " .. pawn:GetFName():ToString() .. " -> " .. (ok and "ok" or tostring(err))
     .. (hits and (" | player0 redirected: " .. (hits ~= "" and hits or "none")) or ""))
+end
+
+-- v60: guest -> host inventory slot (0 none, 1-2 weapons, 3 turret, 4 barrier, 5-6 tools)
+local last_slot
+local function slot_tick(log, ch)
+  local p
+  for _, c in ipairs(FindAllOf("Eden_PlayerCharacter_C") or {}) do
+    if c:IsValid() and safe(function() return c:IsLocallyControlled() end, false) then p = c end
+  end
+  if not p then return end
+  local n = safe(function() return p.CurrentInventorySlot end)
+  if n == nil or n == last_slot then return end
+  last_slot = n
+  ch.to_host(log, "slot|" .. n)
+end
+
+local function slot_for_guest(log, sender_pc, body)
+  local n = tonumber(body:match("^slot|(%d+)$") or "")
+  local pawn = safe(function() return sender_pc.Pawn end)
+  if not n or not (pawn and safe(function() return pawn:IsValid() end, false)) then return end
+  if safe(function() return pawn.CurrentInventorySlot end) == n then return end
+  local ok, err = pcall(function() pawn:ChangeCurrentEquipment(n, true, false, false) end)
+  log("slot: guest slot " .. n .. " -> " .. (ok and "ok" or tostring(err)))
+end
+
+function M.install_slot(log)
+  local ch = package.loaded["channel"]
+  ch.handlers["slot"] = function(lg, sender, body) ExecuteInGameThread(function() slot_for_guest(lg, sender, body) end) end
+  GT_loop(100, function() if _G.COOP_ROLE == "client" then pcall(slot_tick, log, ch) end; return false end)
 end
 
 function M.install(log)

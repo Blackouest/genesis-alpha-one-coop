@@ -559,3 +559,8 @@
 - v59: the guest reads its real left mouse button (`PlayerController:IsInputKeyDown(LeftMouseButton)`), sends `fire|1` on press and `fire|0` on release, and no longer forwards the PC_Fire events. The host calls the game's `AttemptToUpdatePrimaryAction(true/false)` on its copy of the guest pawn (the game's own auto-fire loop runs there). The guest shoots locally once, then again every RateOfFire while the button is down, if the weapon has HasAutofire.
 - Ammo is one pool on the host's PlayerState (`sync.lua`): the guest copy's shots lower the host's `PlayerState.Ammunition`, not the guest copy's.
 - v59 result (two windows): pistol (11) and weapon 21: one shot per press on both sides. No automatic weapon in the test save, so `HasAutofire` was set on weapon 21 on both sides for the test: 2 s held gave 9 local shots on the guest (200 ms) and 11 on the host (pool 156 -> 145), both stopped on release.
+## 2026-12-18: guest weapon select (v60)
+- The guest no longer forwards SelectWeapon, Holster, Multitool, EquipSentryGun, EquipEnergyBarrier. It polls its own pawn's `CurrentInventorySlot` (every 100 ms) and sends `slot|n` on change; the host calls `ChangeCurrentEquipment(n, true, false, false)` on its copy of the guest pawn if the slot differs.
+- Slots (from `ChangeCurrentEquipment`): 0 none, 1 and 2 weapons, 3 turret, 4 barrier, 5 and 6 tools.
+- v60 result (two windows): key 1 -> host copy slot 1 (pistol 11). Slot changed on the guest by script: 2 (weapon 21), 0 (holstered), 1: the host copy followed each time. Firing after the switches still ok. No crash. The AZERTY key 2 could not be sent by the test tool.
+- Shortcut: the slot is sent only on change; if the first message is lost before the join, the host copy keeps NoWeapon until the next change.
