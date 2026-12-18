@@ -645,3 +645,8 @@
 - v72 (`paint.lua`): the guest sets `IsColoringModulePossible` and enables `BTN_PDAColorModule`; hooks on `SetSelectedColor` and `ColorModuleWithPreset(false)` send `paintp|part|colour` and `paintm|w,f,g,h`; the host finds the module whose `ModuleReverbCollision` overlaps the guest's pawn (`IsOverlappingActor`), builds the scheme and calls `AttemptToColorizeAModule` on that pawn; v62 `col|` brings the colours back.
 - v72 result (two windows): guest on the bridge, PDA paint page, real click on the red swatch -> `paintp|0|8` -> host painted the bridge, its guidance pipes red on the host and on the guest ("coloured 1 modules"). `paintm` (button, called once by script and once by a real click) -> host "painted ... ok" (same colours, no visible change). No crash.
 - Not checked: the wall and floor rows, the button with a new preset, holding "paint the ship" by hand.
+## 2026-12-18: door signs on the guest (v73)
+- The sign above each door is a `TextRenderComponent` of `BP_DoorSide2Steps` ("DoorwayInfoOutside", ...), "ABCDEFGHIJKL" by default. On the host it gets the room's name (or stays empty) from code that does not run on the guest (not in the door Blueprint; likely the host-only module actors), so the guest showed "ABCDEFGHIJKL" everywhere.
+- v73 (`paint.lua`): the host sends `dtx|x,y,z/component|text` per sign (door location + component name) when it changes; the guest writes it with `K2_SetText(FText(text))`.
+- v73 result (two windows): host sent 28 signs; guest wrote 28, none left at the default, names as on the host (Reserve, Serre, Pont, Quartiers, Rayon tracteur, Raffinerie; accents kept). No crash.
+- Not checked: a door renamed with the PDA during play (the host resends on change), the sign colour.

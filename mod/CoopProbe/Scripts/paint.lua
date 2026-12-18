@@ -95,6 +95,21 @@ end
 
 local sent_vis = {} -- pc name -> module key -> hidden list sent
 
+-- v73: the sign above each door (a TextRenderComponent of BP_DoorSide2Steps, "ABCDEFGHIJKL" by default) gets
+-- the room's name on the host from code that does not run on the guest. door location key -> text.
+local sent_txt = {} -- pc name -> door sign key -> text sent
+local function door_texts()
+  local t = {}
+  for _, c in ipairs(FindAllOf("TextRenderComponent") or {}) do
+    local o = valid(c) and safe(function() return c:GetOwner() end)
+    if valid(o) and safe(function() return o:GetClass():GetFName():ToString() end) == "BP_DoorSide2Steps_C" then
+      local txt = safe(function() return c.Text:ToString() end)
+      if txt then t[key_of(o:K2_GetActorLocation()) .. "/" .. nm(c)] = txt:gsub("[|\r\n]", " ") end
+    end
+  end
+  return t
+end
+
 local function host_tick(log, ch)
   local guests = {}
   for _, pc in ipairs(FindAllOf("BP_PlayerController_EdenAlpha_C") or {}) do
@@ -128,6 +143,13 @@ local function host_tick(log, ch)
       if sent_vis[pk][m.k] ~= h and ch.to_guest_quiet(pc, "vis|" .. m.k .. "|" .. h) then sent_vis[pk][m.k] = h; nv = nv + 1 end
     end
     if nv > 0 then log("paint: -> " .. pk .. " open passages of " .. nv .. " modules") end
+    -- v73: door signs
+    sent_txt[pk] = sent_txt[pk] or {}
+    local nt = 0
+    for k, txt in pairs(door_texts()) do
+      if sent_txt[pk][k] ~= txt and ch.to_guest_quiet(pc, "dtx|" .. k .. "|" .. txt) then sent_txt[pk][k] = txt; nt = nt + 1 end
+    end
+    if nt > 0 then log("paint: -> " .. pk .. " texts of " .. nt .. " doors") end
   end
 end
 
@@ -172,6 +194,26 @@ local function init_doors(log)
 end
 
 local pending_vis, hidden_now = {}, {} -- module key -> set of "actor.comp"
+
+local pending_txt = {}
+function M.on_dtx(log, body)
+  local k, txt = body:match("^dtx|([^|]+)|(.*)$")
+  if k then pending_txt[k] = txt end
+end
+
+local function guest_texts(log)
+  if next(pending_txt) == nil then return end
+  local n = 0
+  for _, c in ipairs(FindAllOf("TextRenderComponent") or {}) do
+    local o = valid(c) and safe(function() return c:GetOwner() end)
+    if valid(o) and safe(function() return o:GetClass():GetFName():ToString() end) == "BP_DoorSide2Steps_C" then
+      local k = key_of(o:K2_GetActorLocation()) .. "/" .. nm(c)
+      local txt = pending_txt[k]
+      if txt and pcall(function() c:K2_SetText(FText(txt)) end) then pending_txt[k] = nil; n = n + 1 end
+    end
+  end
+  if n > 0 then log("paint: wrote " .. n .. " door signs") end
+end
 
 function M.on_vis(log, body)
   local k, list = body:match("^vis|([^|]+)|(.*)$")
@@ -332,6 +374,8 @@ function M.install(log)
     if role == "host" then pcall(host_tick, log, package.loaded["channel"])
     elseif role == "client" then
       pcall(init_doors, log)
+      local okt, errt = pcall(guest_texts, log)
+      if not okt then log("paint: door signs error " .. tostring(errt)) end
       local ok, err = pcall(guest_tick, log)
       if not ok then log("paint: error " .. tostring(err)) end
     end
