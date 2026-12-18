@@ -90,6 +90,7 @@ function M.install(log)
         if pt and body:sub(1, 4) == "vis|" then pt.on_vis(log, body); return end
         if pt and body:sub(1, 4) == "dtx|" then pt.on_dtx(log, body); return end
         if pt and body:sub(1, 4) == "poi|" then pt.on_poi(log, body); return end
+        if pt and body:sub(1, 4) == "tbs|" then pt.on_tbs(log, body); return end
         if pt and (body:sub(1, 4) == "plt|" or body:sub(1, 5) == "plt-|") then pt.on_plt(log, body); return end
         local list = body:match("^weap|(.*)$")
         local w = package.loaded["weapons"]

@@ -114,10 +114,18 @@ end
 -- UpdateCurrentProduction, which reads BuilderModule (the module's builder actor, set by host-only code) and
 -- its WorkstationComponent. Builders are replicated, so the guest only lacks the link: the host sends
 -- "poi|workstation location|builder location" and the guest sets BuilderModule to its builder there.
+-- v77: terminals (tractor beam, refinery...) and module related actors have the same host-only link
+local LINKED = { "AI_PoiWork_Player_C", "BP_TerminalCLASS_C", "BP_RelatedActors_CLASS_C" }
+local function linked_actors()
+  local all = {}
+  for _, cls in ipairs(LINKED) do for _, a in ipairs(FindAllOf(cls) or {}) do all[#all + 1] = a end end
+  return all
+end
+
 local sent_poi = {}
 local function poi_builders()
   local t = {}
-  for _, p in ipairs(FindAllOf("AI_PoiWork_Player_C") or {}) do
+  for _, p in ipairs(linked_actors()) do
     local b = valid(p) and safe(function() return p.BuilderModule end)
     if valid(b) then
       -- v75: and the production state, which the guest's replicated copy does not always match (item 7 vs 5)
@@ -133,7 +141,7 @@ end
 -- (their BeginPlay sets a cull distance). The host sends "plt|key|class path|pitch,yaw,roll|scale" per plant
 -- and "plt-|key" when one goes; the guest spawns its own local copy.
 -- shortcut: the decaying look (SetPlantMaterialsDecaying) is not copied; add it if dying greenhouses matter.
-local sent_plt = {}
+local sent_plt, sent_tb = {}, {}
 local function host_plants()
   local t = {}
   for _, a in ipairs(FindAllOf("BP_GreehousePlant_CLASS_C") or {}) do
@@ -196,6 +204,10 @@ local function host_tick(log, ch)
       if sent_poi[pk][k] ~= bk and ch.to_guest_quiet(pc, "poi|" .. k .. "|" .. bk) then sent_poi[pk][k] = bk; np = np + 1 end
     end
     if np > 0 then log("paint: -> " .. pk .. " modules of " .. np .. " workstations") end
+    -- v77: tractor beam on/off (IsBeamActivated is not replicated; the guest's terminal and beam read it)
+    local tb = FindFirstOf("BP_TractorBeamBuilder_C")
+    local on = valid(tb) and tostring(safe(function() return tb.IsBeamActivated end) == true)
+    if on and sent_tb[pk] ~= on and ch.to_guest_quiet(pc, "tbs|" .. on) then sent_tb[pk] = on; log("paint: -> " .. pk .. " tractor beam active=" .. on) end
     sent_plt[pk] = sent_plt[pk] or {}
     local plants, nl = host_plants(), 0
     for k, v in pairs(plants) do
@@ -284,7 +296,7 @@ local function guest_pois(log)
     if valid(b) then builders[key_of(b:K2_GetActorLocation())] = b end
   end
   local n = 0
-  for _, p in ipairs(FindAllOf("AI_PoiWork_Player_C") or {}) do
+  for _, p in ipairs(linked_actors()) do
     local k = valid(p) and key_of(p:K2_GetActorLocation())
     local b = k and pending_poi[k] and builders[pending_poi[k]]
     if b then
@@ -296,11 +308,13 @@ local function guest_pois(log)
         w.CurrentProductionItem.Category = tonumber(cat)
         w.CurrentProductionItem.ItemId = tonumber(item)
       end) end
-      pcall(function() p:UpdateCurrentProduction() end)
+      if safe(function() return p:IsA(StaticFindObject("/Game/EdenAlpha1/Blueprints/Ai/POI/AI_PoiWork_Player.AI_PoiWork_Player_C")) end) then
+        pcall(function() p:UpdateCurrentProduction() end)
+      end
       pending_poi[k] = nil; n = n + 1
     end
   end
-  if n > 0 then log("paint: linked " .. n .. " workstations to their module") end
+  if n > 0 then log("paint: linked " .. n .. " workstations, terminals and module actors to their module") end
 end
 
 local plants, pending_plt = {}, {} -- key -> local actor; key -> spec (false = remove)
@@ -337,6 +351,20 @@ local function guest_plants(log)
     pending_plt[k] = nil
   end
   if n > 0 then log("paint: placed " .. n .. " plants") end
+end
+
+function M.on_tbs(log, body)
+  local on = body == "tbs|true"
+  local b = FindFirstOf("BP_TractorBeamBuilder_C")
+  if not valid(b) then return end
+  local was = safe(function() return b.IsBeamActivated end) == true
+  pcall(function() b.IsBeamActivated = on end)
+  if was ~= on then
+    for _, r in ipairs(FindAllOf("BP_TractorBeamRelatedActor_C") or {}) do
+      if valid(r) then pcall(function() if on then r:ActivateBeam() else r:DeactivateBeam() end end) end
+    end
+  end
+  log("paint: tractor beam active=" .. tostring(on) .. " (was " .. tostring(was) .. ")")
 end
 
 function M.on_vis(log, body)
@@ -463,7 +491,37 @@ local function hook_pad(log)
       end)
     end
   end)
-  log("paint: guest hooks ColorModuleWithPreset, SetSelectedColor -> " .. tostring(ok) .. ", workstation use -> " .. tostring(okw))
+  -- v77: tractor beam target / stop chosen at the guest's terminal, done by the host's builder. Only while the
+  -- guest's tractor beam terminal is in use (the builder also calls these itself on hyperjump and state changes).
+  local TB = "/Game/EdenAlpha1/Blueprints/Builder/BP_TractorBeamBuilder.BP_TractorBeamBuilder_C:"
+  local function at_terminal()
+    for _, w in ipairs(FindAllOf("TractorBeamTerminal_C") or {}) do
+      if valid(w) and safe(function() return w.IsScreenWidgetFocused end) == true then return true end
+    end
+    return false
+  end
+  local okt = pcall(function()
+    RegisterHook(TB .. "SetTractorBeamTargetPlanet", function(ctx, idx)
+      if _G.COOP_ROLE ~= "client" then return end
+      local i = safe(function() return idx:get() end)
+      if not (i and at_terminal()) then return end
+      GT_delay(1, function()
+        -- the guest's galaxy is its own (not synced yet): send where its ship is and whether its pick is debris,
+        -- and the host refuses when that does not match its own galaxy
+        local gs = FindFirstOf("Genesis_GameState_C")
+        local pos = safe(function() return gs.GalaxyShipPosition.X .. "," .. gs.GalaxyShipPosition.Y end) or "?"
+        local s, id, info = {}, {}, {}
+        pcall(function() FindFirstOf("BP_TractorBeamBuilder_C"):CheckIfBeamingIsPossible(i, s, id, info) end)
+        package.loaded["channel"].to_host(log, "tb|" .. i .. "|" .. pos .. "|" .. tostring(info.IsDebris == true))
+        return true
+      end)
+    end)
+    RegisterHook(TB .. "DeactivateTractorBeam", function(ctx)
+      if _G.COOP_ROLE ~= "client" or not at_terminal() then return end
+      GT_delay(1, function() package.loaded["channel"].to_host(log, "tb|off"); return true end)
+    end)
+  end)
+  log("paint: guest hooks ColorModuleWithPreset, SetSelectedColor -> " .. tostring(ok) .. ", workstation use -> " .. tostring(okw) .. ", tractor beam -> " .. tostring(okt))
   return ok
 end
 
@@ -518,9 +576,31 @@ function M.work_for_guest(log, sender, body)
   end)
 end
 
+function M.beam_for_guest(log, sender, body)
+  ExecuteInGameThread(function()
+    local arg, pos, debris = body:match("^tb|([^|]+)|?([^|]*)|?(.*)$")
+    local b = FindFirstOf("BP_TractorBeamBuilder_C")
+    if not (arg and valid(b)) then log("paint: no tractor beam for the guest (" .. body .. ")"); return end
+    if arg ~= "off" then
+      local gs = FindFirstOf("Genesis_GameState_C")
+      local mine = safe(function() return gs.GalaxyShipPosition.X .. "," .. gs.GalaxyShipPosition.Y end)
+      local s, id, info = {}, {}, {}
+      pcall(function() b:CheckIfBeamingIsPossible(tonumber(arg), s, id, info) end)
+      if pos ~= mine or debris ~= tostring(info.IsDebris == true) then
+        log("paint: tractor beam target " .. arg .. " refused: the guest's galaxy differs (its ship at " .. pos .. ", here " .. tostring(mine) .. ")")
+        return
+      end
+    end
+    local ok, err = pcall(function()
+      if arg == "off" then b:DeactivateTractorBeam() else b:SetTractorBeamTargetPlanet(tonumber(arg), {}) end
+    end)
+    log("paint: tractor beam " .. arg .. " for the guest -> " .. tostring(ok and "ok" or err) .. ", active=" .. tostring(safe(function() return b.IsBeamActivated end)))
+  end)
+end
+
 function M.install(log)
   local ch = package.loaded["channel"]
-  if ch and ch.handlers then ch.handlers["paintm"] = M.paint_module_for_guest; ch.handlers["paintp"] = M.paint_module_for_guest; ch.handlers["wsw"] = M.work_for_guest end
+  if ch and ch.handlers then ch.handlers["paintm"] = M.paint_module_for_guest; ch.handlers["paintp"] = M.paint_module_for_guest; ch.handlers["wsw"] = M.work_for_guest; ch.handlers["tb"] = M.beam_for_guest end
   local hooked = false
   GT_loop(300, function()
     if _G.COOP_ROLE ~= "client" then return _G.COOP_ROLE == "host" end

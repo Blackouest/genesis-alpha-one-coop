@@ -89,6 +89,8 @@ Names below are the ones used so far; check they still exist before relying on t
 - v74 (tested 2026-12-18): workstations linked to their module on the guest (screens, state text) (`poi|`).
 - v75 (tested 2026-12-18): workstation production state and greenhouse plants copied to the guest (`poi|`, `plt|`).
 - v76 (tested 2026-12-18): guest working at a workstation (hold E) done again on the host (`wsw|`).
+- v77 (tested 2026-12-18): terminals and module actors linked on the guest; tractor beam from the guest's terminal, refused while the guest's galaxy differs (`tb|`, `tbs|`).
+- Trap: the guest's galaxy is its own (random, built in its LoadGame map); anything that reads the galaxy differs on the guest.
 - Trap: out values of a Blueprint function can be replaced in its (post) hook with `param:set(v)`; from Lua, pass one table per out value.
 - Trap: UE4SS hooks on Blueprint functions run after them, and UFunction calls inside a hook return nothing: read properties only, do the rest in GT_delay.
 - Trap: map connection data (`BuildModeDivider` actors) exist only on the host: placement checks must run there.
