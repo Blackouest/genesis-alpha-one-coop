@@ -41,7 +41,7 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [x] Keep the guest's hints, death and promotion screens off the host and show them on the guest
 - [x] Hold-to-fire for automatic weapons on the guest (v59: real trigger state, host auto-fire loop)
 - [x] Guest weapon select keys: both input events fire on each press (equip then holster); send the slot instead (v60)
-- [ ] Slot-2 weapon visible on the host
+- [x] Slot-2 weapon visible on the host (fixed by v60, checked by eye)
 - [x] Guest focus and Use on screens (v56: the game's interaction timers on the guest's pawn)
 - [x] Guest PDA opens with its entry list (v56)
 - [ ] Guest PDA: host's unlocks and the detail panel (player state unlocks)

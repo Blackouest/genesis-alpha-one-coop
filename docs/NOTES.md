@@ -564,3 +564,6 @@
 - Slots (from `ChangeCurrentEquipment`): 0 none, 1 and 2 weapons, 3 turret, 4 barrier, 5 and 6 tools.
 - v60 result (two windows): key 1 -> host copy slot 1 (pistol 11). Slot changed on the guest by script: 2 (weapon 21), 0 (holstered), 1: the host copy followed each time. Firing after the switches still ok. No crash. The AZERTY key 2 could not be sent by the test tool.
 - Shortcut: the slot is sent only on change; if the first message is lost before the join, the host copy keeps NoWeapon until the next change.
+
+## 2026-12-18: guest weapon seen from the host (v60)
+- Guest placed in the host's view by script, slot 2: the host sees weapon 21 (a rifle) floating where the guest stands. Guest back to slot 1: the host now sees the pistol. "Slot-2 weapon visible on the host" is fixed by the v60 slot sync. The guest has no body yet (first-person mesh only, separate roadmap item).
