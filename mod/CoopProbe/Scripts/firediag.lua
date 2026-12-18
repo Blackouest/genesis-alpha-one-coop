@@ -88,6 +88,18 @@ function M.on_fire(log, name)
   local p = me(); if not p then return end
   if M.held or not trigger_down(p) then return end -- a release, or a second event of the same press
   M.held = true
+  -- v72: in menu mode (PDA screen) the game presses its WidgetInteraction pointer instead of shooting;
+  -- that input path never runs on the guest, so do it here (clicks on the PDA's buttons)
+  if safe(function() return p.IsMenuModeActive end) == true then
+    pcall(function() p.WidgetInteraction:PressPointerKey(LMB) end)
+    GT_loop(50, function()
+      if trigger_down(p) then return false end
+      pcall(function() p.WidgetInteraction:ReleasePointerKey(LMB) end)
+      M.held = false
+      return true
+    end)
+    return
+  end
   M.presses = (M.presses or 0) + 1
   if M.presses <= 2 then log("firediag: press | " .. snapshot(p)) end
   local ch = package.loaded["channel"]

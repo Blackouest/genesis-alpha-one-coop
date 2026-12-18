@@ -57,7 +57,7 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [x] Demolition from the guest's map (v69: guest hover and 2 s hold done by the mod, the host demolishes, pieces removed on the guest with lvl-). Left: hold with the real X key not checked to the end, passages closing again not checked in the ship
 - [x] Ship colours identical on both sides (v62, host to guest)
 - [x] Painting the whole ship from the guest's PDA (works with v61 + v62: the game runs it on the server)
-- [ ] "Paint the module" from the guest's PDA (disabled: needs the module actor the guest lacks)
+- [x] "Paint the module" from the guest's PDA (v72: colour swatches and the button, painted by the host)
 - [x] Guest PDA hints ("Ranger PDA [T]") no longer on the host's HUD (v64)
 
 ### Stability

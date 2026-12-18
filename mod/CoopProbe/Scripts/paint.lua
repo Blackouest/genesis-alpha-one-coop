@@ -5,8 +5,13 @@
 -- actors, so nothing paints them. The host sends, per module, "col|x,y,z|r,g,b=actor.comp:slot,...;..."
 -- (read from its own MIDs) when the module's ColorSchema changes; the guest colours the same slots.
 -- Painting the whole ship from the guest's PDA works as is: the pawn's AttemptToColorizeAModule runs on the
--- server, and col| brings the result back. shortcut: "paint the module" stays disabled on the guest (the PDA
--- needs the module the player stands in, an actor the guest lacks); only the whole ship can be painted.
+-- server, and col| brings the result back.
+-- v72: "paint the module". The PDA enables it (IsColoringModulePossible, set in its Tick) only when
+-- CurrentPlayer.CurrentStructure is valid; on the guest it never is, and Tick then leaves the flag alone. The
+-- guest sets the flag and the button; when ColorModuleWithPreset(false) runs it sends "paintm|w,f,g,h" (the
+-- PDA's ModuleColorPreset) and the host paints the module its copy of the guest's pawn stands in. A colour
+-- swatch (SetSelectedColor, which paints one part at once) sends "paintp|part|colour" the same way.
+-- shortcut: the guest's button is always enabled, even when the module already has those colours.
 -- v65: open passages. Between modules, the connection actors' wall plugs (BP_Connection*, BP_su_Con*) are
 -- hidden with no collision on the host where two modules join (done by the host-only module actors). The
 -- guest kept them shown: a closed wall where the host has a passage. The host sends, per module,
@@ -245,7 +250,83 @@ local function guest_tick(log)
   if done > 0 then log("paint: coloured " .. done .. " modules (" .. mids .. " new materials, " .. missing .. " slots not found)") end
 end
 
+local function guest_pad(log)
+  for _, w in ipairs(FindAllOf("MissionPadWidget_C") or {}) do
+    if valid(w) and safe(function() return w.IsColoringModulePossible end) == false then
+      pcall(function() w.IsColoringModulePossible = true end)
+      pcall(function() w.BTN_PDAColorModule:SetTerminalButtonEnabled(true) end)
+    end
+  end
+end
+
+local function preset_str(p)
+  return safe(function() return p.WallColorId .. "," .. p.FloorColorId .. "," .. p.GuidanceColorId .. "," .. p.HullColorId end)
+end
+
+local PAD = "/Game/EdenAlpha1/Blueprints/HUD/MultiTool/MissionPadWidget.MissionPadWidget_C:"
+local function hook_pad(log)
+  local ok = pcall(function()
+    -- "paint the module" button: the whole preset
+    RegisterHook(PAD .. "ColorModuleWithPreset", function(ctx, whole)
+      if _G.COOP_ROLE ~= "client" or safe(function() return whole:get() end) ~= false then return end
+      GT_delay(1, function()
+        local gi = FindFirstOf("Genesis_GameInstance_C")
+        local ps = valid(gi) and preset_str(safe(function() return gi.ModuleColorPreset end))
+        if ps then package.loaded["channel"].to_host(log, "paintm|" .. ps) end
+        return true
+      end)
+    end)
+    -- a colour swatch: the game paints one part of the module at once (0 guidance, 1 wall, 2 floor)
+    -- parameters in this order (test: red swatch of the first row gave 8, 0)
+    RegisterHook(PAD .. "SetSelectedColor", function(ctx, cid, idx)
+      if _G.COOP_ROLE ~= "client" then return end
+      local i, c = safe(function() return idx:get() end), safe(function() return cid:get() end)
+      if i and c then GT_delay(1, function() package.loaded["channel"].to_host(log, "paintp|" .. i .. "|" .. c); return true end) end
+    end)
+  end)
+  log("paint: guest hooks ColorModuleWithPreset, SetSelectedColor -> " .. tostring(ok))
+  return ok
+end
+
+local PART = { [0] = "GuidanceColorId", [1] = "WallColorId", [2] = "FloorColorId" }
+function M.paint_module_for_guest(log, sender, body)
+  ExecuteInGameThread(function()
+    local n = {}
+    for v in body:gmatch("%-?%d+") do n[#n + 1] = tonumber(v) end
+    local pawn = valid(sender) and safe(function() return sender.Pawn end)
+    local st = valid(pawn) and safe(function() return pawn.CurrentStructure end)
+    -- CurrentStructure is set by the module's reverb overlap for player 0 only; for the guest's pawn look
+    -- for the module whose ModuleReverbCollision overlaps it
+    if valid(pawn) and not valid(st) then
+      for _, m in ipairs(FindAllOf("BP_STRUCTURE_CLASS_C") or {}) do
+        if valid(m) and safe(function() return m.ModuleReverbCollision:IsOverlappingActor(pawn) end) == true then st = m; break end
+      end
+    end
+    if not valid(st) then log("paint: guest asked to paint its module, but its pawn is in no module on the host"); return end
+    local cs = safe(function() return st.ColorSchema end)
+    local sc
+    if body:sub(1, 7) == "paintm|" and #n >= 4 then
+      sc = { WallColorId = n[1], FloorColorId = n[2], GuidanceColorId = n[3], HullColorId = n[4] }
+    elseif body:sub(1, 7) == "paintp|" and #n >= 2 and PART[n[1]] and cs then
+      sc = { WallColorId = cs.WallColorId, FloorColorId = cs.FloorColorId, GuidanceColorId = cs.GuidanceColorId, HullColorId = cs.HullColorId }
+      sc[PART[n[1]]] = n[2]
+    end
+    if not sc then log("paint: bad request " .. body); return end
+    local ok, err = pcall(function() pawn:AttemptToColorizeAModule(st, sc, false) end)
+    log("paint: painted " .. nm(st) .. " for the guest (" .. body .. ") -> " .. tostring(ok and "ok" or err))
+  end)
+end
+
 function M.install(log)
+  local ch = package.loaded["channel"]
+  if ch and ch.handlers then ch.handlers["paintm"] = M.paint_module_for_guest; ch.handlers["paintp"] = M.paint_module_for_guest end
+  local hooked = false
+  GT_loop(300, function()
+    if _G.COOP_ROLE ~= "client" then return _G.COOP_ROLE == "host" end
+    if not hooked then hooked = hook_pad(log) end
+    pcall(guest_pad, log)
+    return false
+  end)
   GT_loop(2000, function()
     local role = _G.COOP_ROLE
     if role == "host" then pcall(host_tick, log, package.loaded["channel"])
