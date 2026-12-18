@@ -85,7 +85,8 @@ function M.start_host(log, levels)
       local w = package.loaded["weapons"]
       if w and not M.gave and t > 8 then
         for _, ch in ipairs(FindAllOf("Eden_PlayerCharacter_C") or {}) do
-          if ch:IsValid() and not safe(function() return ch:IsLocallyControlled() end, true)
+          local c = ch:IsValid() and safe(function() return ch:GetController() end)
+          if c and safe(function() return c:IsValid() and not c:IsLocalController() end, false)
              and safe(function() return ch.Role end, 0) == 3 and safe(function() return ch.IsPlayerInitialized end, false) then
             M.gave = true
             log("auto: guest pawn ready, giving weapons")

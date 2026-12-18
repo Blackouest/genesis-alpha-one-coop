@@ -14,7 +14,8 @@ local function pawns()
   local host, guests = nil, {}
   for _, ch in ipairs(FindAllOf("Eden_PlayerCharacter_C") or {}) do
     if valid(ch) and safe(function() return ch.Role end, 0) == 3 then
-      if safe(function() return ch:IsLocallyControlled() end, false) then host = ch else table.insert(guests, ch) end
+      local c = safe(function() return ch:GetController() end) -- v66: remote controller = guest (host may be in map mode)
+      if valid(c) and not safe(function() return c:IsLocalController() end, true) then table.insert(guests, ch) else host = ch end
     end
   end
   return host, guests

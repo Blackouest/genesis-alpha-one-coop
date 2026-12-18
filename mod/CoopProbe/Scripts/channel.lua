@@ -60,7 +60,7 @@ function M.install(log)
       local msg = sget(s)
       if msg:sub(1, 5) == "COOP|" then
         local body = msg:sub(6)
-        if body:sub(1, 4) == "lvl|" then
+        if body:sub(1, 4) == "lvl|" or body:sub(1, 5) == "lvl+|" or body:sub(1, 5) == "lvl-|" then
           local lv = package.loaded["levels"]
           if lv then lv.on_line(log, body) end
           return

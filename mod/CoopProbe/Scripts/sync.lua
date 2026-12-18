@@ -10,7 +10,10 @@ local function players()
   local host, guest
   for _, ch in ipairs(FindAllOf("Eden_PlayerCharacter_C") or {}) do
     if valid(ch) and safe(function() return ch.Role end, 0) == 3 then
-      if safe(function() return ch:IsLocallyControlled() end, false) then host = ch else guest = ch end
+      -- v66: the guest is the pawn of a remote controller. In map mode the host's pawn has no controller
+      -- (it possesses BuilderCharacter), so "not locally controlled" also matched the host and stopped the sync.
+      local c = safe(function() return ch:GetController() end)
+      if valid(c) and not safe(function() return c:IsLocalController() end, true) then guest = ch else host = ch end
     end
   end
   return host, guest

@@ -28,7 +28,7 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [ ] List which game Blueprints assume a single player (GetPlayerController(0) / GetPlayerCharacter(0))
 
 ## Phase 5: build
-- [ ] Ship layout sync on join (done, v54) and when modules are built or removed
+- [x] Ship layout sync on join (v54) and when modules are built (v66: tested); removal coded, not tested
 - [ ] Crew, clones, enemies and infestations (check what the Blueprints already replicate)
 - [ ] Interactions: workstations, doors, tractor beam, building UI
 - [ ] Planet expeditions and level travel with two players

@@ -67,12 +67,8 @@ local function align_counter(log, pc, cdo, pkg, want)
   return true
 end
 
-function M.export(log, nowrite)
-  local pc, world = world_of_local_pc()
-  if not world then log("export: no world"); return end
-  local out, n = {}, 0
-  world.StreamingLevels:ForEach(function(i, e)
-    local sl = e:get()
+-- one streaming level -> "name|x|y|z|pitch|yaw|roll|instance", its position key, and the log fields
+local function line_of(sl)
     local pkg = safe(function() return sl.PackageNameToLoad:ToString() end, "")
     local asset = safe(function() return sl.WorldAsset:ToString() end, "")
     local lvl = safe(function() return sl:GetLoadedLevel() end)
@@ -82,9 +78,19 @@ function M.export(log, nowrite)
     local loc, rot = t.Translation, t.Rotation
     local p, y, r = quat_to_rot(rot)
     local name = (pkg ~= "" and pkg ~= "None") and pkg or asset
+    return string.format("%s|%f|%f|%f|%f|%f|%f|%s", name, loc.X, loc.Y, loc.Z, p, y, r, inst),
+      string.format("%.0f,%.0f,%.0f", loc.X, loc.Y, loc.Z), pkg, asset, lvlpkg, loc, p, y, r, inst
+end
+
+function M.export(log, nowrite)
+  local pc, world = world_of_local_pc()
+  if not world then log("export: no world"); return end
+  local out, n = {}, 0
+  world.StreamingLevels:ForEach(function(i, e)
+    local line, _, pkg, asset, lvlpkg, loc, p, y, r = line_of(e:get())
     log(string.format("  [%d] pkg=%s asset=%s loadedPkg=%s loc=%.1f,%.1f,%.1f rot=%.1f,%.1f,%.1f",
       i, pkg, asset, lvlpkg, loc.X, loc.Y, loc.Z, p, y, r))
-    table.insert(out, string.format("%s|%f|%f|%f|%f|%f|%f|%s", name, loc.X, loc.Y, loc.Z, p, y, r, inst))
+    table.insert(out, line)
     n = n + 1
   end)
   if nowrite then log("levels listed: " .. n); return end
@@ -104,7 +110,12 @@ end
 -- v54: the host sends its ship layout over the message channel ("lvl|i|n|line"), so the guest no
 -- longer needs the host's levels.txt (different PCs). The file stays as a fallback on one PC.
 M.recv, M.recv_n, M.recv_count = {}, nil, 0
+M.adds, M.dels = {}, {}
 function M.on_line(log, body)
+  local add = body:match("^lvl%+|(.*)$")
+  if add then M.adds[#M.adds + 1] = add; return end
+  local del = body:match("^lvl%-|(.*)$")
+  if del then M.dels[#M.dels + 1] = del; return end
   local i, n, line = body:match("^lvl|(%d+)|(%d+)|(.*)$")
   i, n = tonumber(i), tonumber(n)
   if not (i and n and line) then return end
@@ -121,7 +132,102 @@ function M.send(log, ch, pc)
   f:close()
   for i, line in ipairs(lines) do ch.to_guest_quiet(pc, "lvl|" .. i .. "|" .. #lines .. "|" .. line) end
   log("levels: sent " .. #lines .. " ship pieces to the guest")
+  local known = {}
+  for _, line in ipairs(lines) do
+    local x, y, z = line:match("^[^|]+|([^|]+)|([^|]+)|([^|]+)|")
+    if x then known[string.format("%.0f,%.0f,%.0f", tonumber(x), tonumber(y), tonumber(z))] = true end
+  end
+  M.known = M.known or {}
+  M.known[pc:GetFName():ToString()] = { pc = pc, keys = known }
+  if not M.watching then M.watching = true; GT_loop(3000, function() pcall(M.host_watch, log, ch); return false end) end
   return true
+end
+
+-- v66: modules built or removed during play. The host compares its streaming levels with what each guest
+-- has, and sends "lvl+|line" (load it) or "lvl-|x,y,z" (drop it). Colours, passages and doors of a new
+-- module then follow by themselves (paint.lua).
+function M.host_watch(log, ch)
+  local _, world = world_of_local_pc()
+  if not world then return end
+  local now, lines = {}, {}
+  world.StreamingLevels:ForEach(function(_, e)
+    local sl = e:get()
+    -- wait until it is loaded: the line carries the loaded instance name
+    if safe(function() return sl:GetLoadedLevel():IsValid() end, false) then
+      local line, key = line_of(sl)
+      now[key] = true; lines[key] = line
+    end
+  end)
+  for name, g in pairs(M.known or {}) do
+    if safe(function() return g.pc:IsValid() end, false) then
+      -- in instance-number order: the guest's counter must hand out the same numbers
+      local new = {}
+      for key, line in pairs(lines) do
+        if not g.keys[key] then new[#new + 1] = { key = key, line = line, n = tonumber(line:match("_LevelInstance_(%d+)$") or "") or 0 } end
+      end
+      table.sort(new, function(a, b) return a.n < b.n end)
+      for _, it in ipairs(new) do
+        if ch.to_guest_quiet(g.pc, "lvl+|" .. it.line) then g.keys[it.key] = true; log("levels: new ship piece -> " .. name .. ": " .. it.line) end
+      end
+      for key in pairs(g.keys) do
+        if not now[key] and ch.to_guest_quiet(g.pc, "lvl-|" .. key) then g.keys[key] = nil; log("levels: ship piece removed -> " .. name .. ": " .. key) end
+      end
+    else M.known[name] = nil end
+  end
+end
+
+function M.guest_apply(log)
+  if #M.adds == 0 and #M.dels == 0 then return end
+  local pc, world = world_of_local_pc()
+  if not world then return end
+  local cdo = StaticFindObject("/Script/Engine.Default__LevelStreamingDynamic")
+  -- The engine names instances from a per-process counter; the server drops a client that reports an
+  -- instance name it does not have. The guest's next number = highest loaded instance + 1 (the align
+  -- probe could not read the number back here and used one up: guest got _66 for the host's _63).
+  if not M.next_n then
+    local top = 0
+    world.StreamingLevels:ForEach(function(_, e)
+      local n = tonumber(safe(function() return e:get():GetLoadedLevel():GetOuter():GetOuter():GetFName():ToString() end, ""):match("_LevelInstance_(%d+)$") or "")
+      if n and n > top then top = n end
+    end)
+    M.next_n = top + 1
+  end
+  for _, line in ipairs(M.adds) do
+    local name, x, y, z, p, yw, r, inst = line:match("^([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]*)$")
+    if name then
+      local want = tonumber(inst:match("_LevelInstance_(%d+)$") or "")
+      if want and want < M.next_n then
+        log("levels: guest counter (" .. M.next_n .. ") is past the host's " .. want .. ": " .. name .. " would get another name, not loaded")
+        name = nil
+      elseif want then
+        for _ = M.next_n, want - 1 do -- use up numbers the host spent elsewhere
+          local d = safe(function() return cdo:LoadLevelInstance(pc, name, { X = 0, Y = 0, Z = -500000 }, { Pitch = 0, Yaw = 0, Roll = 0 }, {}) end)
+          if d then drop(d) end
+        end
+        M.next_n = want
+      end
+    end
+    if name then
+      M.next_n = M.next_n + 1
+      local res = safe(function() return cdo:LoadLevelInstance(pc, name, { X = tonumber(x), Y = tonumber(y), Z = tonumber(z) },
+        { Pitch = tonumber(p), Yaw = tonumber(yw), Roll = tonumber(r) }, {}) end)
+      log("levels: loading new ship piece " .. name .. " as number " .. (M.next_n - 1) .. " (host " .. inst .. ")")
+      GT_delay(3000, function() -- the instance name can only be read once the level is loaded
+        local got = safe(function() return res:GetLoadedLevel():GetOuter():GetOuter():GetFName():ToString() end, "?")
+        log("levels: new ship piece loaded on the guest as " .. tostring(got) .. " (host " .. inst .. ")")
+        return true
+      end)
+    end
+  end
+  M.adds = {}
+  for _, key in ipairs(M.dels) do
+    world.StreamingLevels:ForEach(function(_, e)
+      local sl = e:get()
+      local t = sl.LevelTransform.Translation
+      if string.format("%.0f,%.0f,%.0f", t.X, t.Y, t.Z) == key then drop(sl); log("levels: dropped ship piece at " .. key) end
+    end)
+  end
+  M.dels = {}
 end
 
 function M.import(log)
@@ -162,6 +268,7 @@ function M.import(log)
       log(string.format("  load %s host=%s guest=%s -> %s", name, inst, mine:match("[^/.]+$") or mine, ok and (good and "ok" or "nil") or ("error: " .. tostring(res))))
     end
   end
+  GT_loop(2000, function() local ok, err = pcall(M.guest_apply, log); if not ok then log("levels: apply error " .. tostring(err)) end; return false end)
   log(string.format("import: %d/%d level instances requested, %d with the host's name; listing every 1 s for 6 s", okn, n, same))
   local ticks = 0
   GT_loop(1000, function()
