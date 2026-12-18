@@ -52,7 +52,7 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [x] Locker takes by the guest done again on the host, host stock copied to the guest (v58: turret case, ammo pack)
 - [ ] Locker weapon pickup by the guest: coded (v58), not tested (no weapon in the test save's rack)
 - [x] Map (builder) for the guest opens and closes with TAB, run locally (v57)
-- [x] Building from the guest's map (v67 host side, v68 guest map: the host checks place, costs and energy). Left: every spot green on the guest, refusals only in the log
+- [x] Building from the guest's map (v67 host side, v68 guest map: the host checks place, costs and energy). v71: the guest's brush is green or red from the host's check
 - [x] Ship numbers on the guest (v70: energy, storage, deposit, biomass, cabins, shield, hyperdrive, element amounts sent by the host; module counts from native GetModuleNum still 0)
 - [x] Demolition from the guest's map (v69: guest hover and 2 s hold done by the mod, the host demolishes, pieces removed on the guest with lvl-). Left: hold with the real X key not checked to the end, passages closing again not checked in the ship
 - [x] Ship colours identical on both sides (v62, host to guest)

@@ -153,32 +153,86 @@ end
 
 -- The map's own check (BP_PlayerController tick): CheckIsNotOverlapping and ModuleBuilder.HasBuilderBrushConnection
 -- on the brush. On the guest it always says "no connection": the connection data (BuildModeDivider actors,
--- 38 on the host, none on the guest) exist only on the host. So the host spawns a brush of the same class at
--- the guest's transform, waits for its overlaps, asks the same two questions, and destroys it.
+-- 38 on the host, none on the guest) exist only on the host. So the host keeps one hidden test brush per module
+-- class (spawned like the map's brush), moves it to the guest's transform, waits for its overlaps, asks the same
+-- two questions, then parks it far below the ship so it never blocks a real module. One test at a time; a
+-- waiting placement check (chk) is replaced by a newer one, a build check always runs.
 -- shortcut: lifts (structure type 5, CheckLiftConnection) are refused when they have no plain connection.
-check_place = function(log, gs, id, tr, q, sc, ok_fn)
+local testers, busy, queue = {}, false, {}
+local PARK = { X = 0, Y = 0, Z = -300000 }
+
+local function run_test(log, gs, id, t, cb)
   local o = {}
   pcall(function() StaticFindObject(LIB):ReturnBuilderBrushFromType(id, gs, o) end)
   local cls = o.BuilderClass
   local GS = StaticFindObject("/Script/Engine.Default__GameplayStatics")
-  if not (valid(cls) and valid(GS)) then log("build: no brush class for module " .. id .. ", not built"); return end
-  local t = { Translation = { X = tr[1], Y = tr[2], Z = tr[3] }, Rotation = { X = q[1], Y = q[2], Z = q[3], W = q[4] },
-    Scale3D = { X = sc[1], Y = sc[2], Z = sc[3] } }
-  local b = safe(function() return GS:FinishSpawningActor(GS:BeginDeferredActorSpawnFromClass(gs, cls, t, 1, nil), t) end)
-  if not valid(b) then log("build: could not place a test brush, not built"); return end
-  pcall(function() b:InitializeBuilderBrush() end)
-  GT_delay(300, function()
+  if not (valid(cls) and valid(GS)) then cb(nil, "no brush class"); return false end
+  local key = safe(function() return cls:GetFullName() end, tostring(id))
+  local b = testers[key]
+  if not valid(b) then
+    b = safe(function() return GS:FinishSpawningActor(GS:BeginDeferredActorSpawnFromClass(gs, cls, t, 1, nil), t) end)
+    if not valid(b) then cb(nil, "could not place a test brush"); return false end
+    pcall(function() b:InitializeBuilderBrush() end)
+    pcall(function() b:SetActorHiddenInGame(true) end)
+    testers[key] = b
+  else
+    pcall(function() b:K2_SetActorTransform(t, false, {}, true) end)
+  end
+  GT_delay(250, function()
     local ov = {}
     pcall(function() b:CheckIsNotOverlapping(ov) end)
     local conn = safe(function() return b:HasBuilderBrushConnection() end, false)
-    pcall(function() b:K2_DestroyActor() end)
-    if ov.IsOverlapping ~= false or conn ~= true then
-      log("build: module " .. id .. " refused by the host's map check (connected=" .. tostring(conn) .. ", overlapping=" .. tostring(ov.IsOverlapping) .. ")")
-    else
-      local ok, err = pcall(ok_fn)
-      if not ok then log("build: error " .. tostring(err)) end
-    end
+    pcall(function() b:K2_SetActorLocation(PARK, false, {}, true) end)
+    cb(ov.IsOverlapping == false and conn == true, "connected=" .. tostring(conn) .. ", overlapping=" .. tostring(ov.IsOverlapping))
     return true
+  end)
+  return true
+end
+
+local function test_spot(log, gs, id, tr, q, sc, cb, replaceable)
+  local t = { Translation = { X = tr[1], Y = tr[2], Z = tr[3] }, Rotation = { X = q[1], Y = q[2], Z = q[3], W = q[4] },
+    Scale3D = { X = sc[1], Y = sc[2], Z = sc[3] } }
+  local function start(j)
+    busy = true
+    local function done(ok, why)
+      busy = false
+      pcall(j.cb, ok, why)
+      local nxt = table.remove(queue, 1)
+      if nxt then start(nxt) end
+    end
+    if not run_test(log, gs, j.id, j.t, done) then busy = false end
+  end
+  local job = { id = id, t = t, cb = cb, replaceable = replaceable }
+  if not busy then start(job); return end
+  if replaceable then
+    for i = #queue, 1, -1 do if queue[i].replaceable then table.remove(queue, i) end end
+  end
+  queue[#queue + 1] = job
+end
+
+check_place = function(log, gs, id, tr, q, sc, ok_fn)
+  test_spot(log, gs, id, tr, q, sc, function(ok, why)
+    if not ok then log("build: module " .. id .. " refused by the host's map check (" .. tostring(why) .. ")"); return end
+    local okf, err = pcall(ok_fn)
+    if not okf then log("build: error " .. tostring(err)) end
+  end)
+end
+
+-- v71: "chk|seq|id|level|t|q|s" from the guest while its brush moves; answer "chk|seq|1" or "chk|seq|0".
+function M.on_chk(log, body)
+  local seq, ok = body:match("^chk|(%d+)|([01])$")
+  if seq then M.answer = { seq = tonumber(seq), ok = ok == "1" } end
+end
+
+function M.check_for_guest(log, sender, body)
+  ExecuteInGameThread(function()
+    local seq, id, tr, q, sc = body:match("^chk|(%d+)|(%-?%d+)|%-?%d+|([^|]+)|([^|]+)|([^|]+)$")
+    local gs = FindFirstOf("Genesis_GameState_C")
+    if not (seq and valid(gs)) then return end
+    test_spot(log, gs, tonumber(id), nums(tr), nums(q), nums(sc), function(ok, why)
+      local ch = package.loaded["channel"]
+      if ch and valid(sender) then ch.to_guest_quiet(sender, "chk|" .. seq .. "|" .. (ok and "1" or "0")) end
+    end, true)
   end)
 end
 
@@ -281,7 +335,7 @@ end
 
 function M.install(log)
   local ch = package.loaded["channel"]
-  if ch and ch.handlers then ch.handlers["build"] = M.build_for_guest; ch.handlers["del"] = M.demolish_for_guest end
+  if ch and ch.handlers then ch.handlers["build"] = M.build_for_guest; ch.handlers["del"] = M.demolish_for_guest; ch.handlers["chk"] = M.check_for_guest end
   local tries = 0
   GT_loop(2000, function()
     if _G.COOP_ROLE ~= "client" then return _G.COOP_ROLE == "host" end
@@ -295,19 +349,38 @@ function M.install(log)
   -- GameState.IsRessourceCheatActive is set, so the guest's local copy gets it; the host still checks
   -- and pays (build_for_guest). shortcut: the guest's map shows any module as affordable, upgrade by
   -- copying the host's storage to the guest.
-  -- The map's placement check fails on the guest (no connection data, see check_place), so the guest's
-  -- builder keeps IsBuildingPossible set and the brush green while a brush is out; the host decides.
-  -- shortcut: the guest sees every spot as buildable, a refused build only shows in the log. Upgrade: send the
-  -- brush position to the host and show its answer.
+  -- The map's placement check fails on the guest (no connection data, see run_test). v71: while a brush is out
+  -- the guest sends its transform to the host when it changes (at most every 300 ms) and shows the host's
+  -- answer: IsBuildingPossible and the brush's green/red. Until the answer for the current spot arrives the
+  -- spot counts as refused. The host checks again when the build request comes.
+  local sent_key, sent_at, seq = nil, 0, 0
   GT_loop(100, function()
     if _G.COOP_ROLE ~= "client" then return _G.COOP_ROLE == "host" end
     local pc = local_pc()
     local brush = pc and safe(function() return pc.CurrentBuilderBrush end)
-    if not valid(brush) then return false end
+    if not valid(brush) then sent_key = nil; return false end
     local bc = safe(function() return pc.Pawn end)
-    if not valid(bc) or safe(function() return bc.IsBuildingPossible end) ~= false then return false end
-    pcall(function() bc.IsBuildingPossible = true end)
-    pcall(function() brush:UpdateCurrentBuilderBrushMesh(pc.CurrentSpaceShipLevel, true) end)
+    if not valid(bc) then return false end
+    local id = safe(function() return bc.CurrentModuleID end)
+    local lvl = safe(function() return pc.CurrentSpaceShipLevel end, 0)
+    local t = safe(function() return brush:GetTransform() end)
+    if not (id and t) then return false end
+    local tr, q, sc = t.Translation, t.Rotation, t.Scale3D
+    local key = string.format("%d|%d|%.1f,%.1f,%.1f|%.4f,%.4f,%.4f,%.4f|%.2f,%.2f,%.2f", id, lvl, tr.X, tr.Y, tr.Z, q.X, q.Y, q.Z, q.W, sc.X, sc.Y, sc.Z)
+    sent_at = sent_at + 100
+    if key ~= sent_key and sent_at >= 300 then
+      seq = seq + 1
+      M.asked = { seq = seq, key = key }
+      sent_key, sent_at = key, 0
+      pcall(function() package.loaded["channel"].to_host(log, "chk|" .. seq .. "|" .. key, true) end)
+    end
+    local a = M.answer
+    local ok = a ~= nil and M.asked ~= nil and a.seq == M.asked.seq and a.ok and key == M.asked.key
+    if safe(function() return bc.IsBuildingPossible end) ~= ok or M.shown ~= ok then
+      pcall(function() bc.IsBuildingPossible = ok end)
+      pcall(function() brush:UpdateCurrentBuilderBrushMesh(lvl, ok) end)
+      M.shown = ok
+    end
     return false
   end)
   GT_loop(100, function()

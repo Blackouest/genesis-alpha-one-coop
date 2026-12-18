@@ -13,9 +13,10 @@ local function local_pc()
   end
 end
 
-function M.to_host(log, msg)
+function M.to_host(log, msg, quiet)
   local pc = local_pc(); if not pc then log("channel: no local PC"); return end
   local ok, err = pcall(function() pc:ServerChangeName("COOP|" .. msg) end)
+  if quiet and ok then return end
   log("channel -> host '" .. msg .. "' " .. (ok and "sent" or tostring(err)))
 end
 
@@ -35,7 +36,8 @@ function M.install(log)
       if msg:sub(1, 5) ~= "COOP|" then return end
       local body = msg:sub(6)
       local sender = safe(function() return self:get() end)
-      log("channel <- guest '" .. body .. "' from " .. safe(function() return sender:GetFName():ToString() end, "?"))
+      -- placement checks come several times a second (build.lua): not logged
+      if body:sub(1, 4) ~= "chk|" then log("channel <- guest '" .. body .. "' from " .. safe(function() return sender:GetFName():ToString() end, "?")) end
       local cmd = body:match("^(%w+)")
       if cmd == "act" then
         local name = body:match("^act|(.+)$")
@@ -63,6 +65,11 @@ function M.install(log)
         if body:sub(1, 4) == "lvl|" or body:sub(1, 5) == "lvl+|" or body:sub(1, 5) == "lvl-|" then
           local lv = package.loaded["levels"]
           if lv then lv.on_line(log, body) end
+          return
+        end
+        if body:sub(1, 4) == "chk|" then
+          local bu = package.loaded["build"]
+          if bu then bu.on_chk(log, body) end
           return
         end
         if body:sub(1, 5) == "stat|" then
