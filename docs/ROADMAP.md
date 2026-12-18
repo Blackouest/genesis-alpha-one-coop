@@ -52,7 +52,7 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [x] Locker takes by the guest done again on the host, host stock copied to the guest (v58: turret case, ammo pack)
 - [ ] Locker weapon pickup by the guest: coded (v58), not tested (no weapon in the test save's rack)
 - [x] Map (builder) for the guest opens and closes with TAB, run locally (v57)
-- [ ] Building from the guest's map (world changes must be made on the host)
+- [ ] Building from the guest's map. Host side done (v67: `build|` request, costs paid, module spawned, reaches the guest). Missing: the guest's map shows 0 energy and empty storage (native `GetAvailableEnergy` / `GetEnergyProduction` and the module lists are filled by the host-only module actors), so it does not let the guest pick a module
 - [x] Ship colours identical on both sides (v62, host to guest)
 - [x] Painting the whole ship from the guest's PDA (works with v61 + v62: the game runs it on the server)
 - [ ] "Paint the module" from the guest's PDA (disabled: needs the module actor the guest lacks)

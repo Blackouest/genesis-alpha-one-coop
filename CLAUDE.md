@@ -79,6 +79,8 @@ Names below are the ones used so far; check they still exist before relying on t
 - v64 (tested 2026-12-18): guest PDA not mirrored on the host (its widget wrote into the host HUD).
 - v65 (tested 2026-12-18): doors initialised on the guest (then replicated); passages between modules opened as on the host.
 - v66 (tested 2026-12-18): modules built during play loaded on the guest with the host's instance names; host sync no longer stops in map mode.
+- v67 (tested 2026-12-18, host side): `build|` request from the guest built by the host (costs paid); the guest's map cannot pick a module yet (0 energy there).
+- Trap: UE4SS out params come back as a flat table of the struct's fields; arrays inside are Lua tables of params (`v:get()`).
 - Trap: the server drops a client that loads a level instance with another number than the host's (`_LevelInstance_N`).
 - Trap: the module actors (`ModuleStructure`, host only) set up a lot in the levels (colours, passages, doors); look there when the guest's ship differs.
 - Trap: a client has no game mode, so every `GetCurrentGameMode` check (map, PDA, ...) fails on the guest.
