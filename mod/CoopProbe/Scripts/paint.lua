@@ -7,6 +7,14 @@
 -- Painting the whole ship from the guest's PDA works as is: the pawn's AttemptToColorizeAModule runs on the
 -- server, and col| brings the result back. shortcut: "paint the module" stays disabled on the guest (the PDA
 -- needs the module the player stands in, an actor the guest lacks); only the whole ship can be painted.
+-- v65: open passages. Between modules, the connection actors' wall plugs (BP_Connection*, BP_su_Con*) are
+-- hidden with no collision on the host where two modules join (done by the host-only module actors). The
+-- guest kept them shown: a closed wall where the host has a passage. The host sends, per module,
+-- "vis|x,y,z|actor.comp,..." (hidden components of those actors); the guest hides them too.
+-- v65: doors. BP_DoorSide2Steps is replicated, but its InitializeDoorway (called by the host-only module
+-- actors) never runs on the guest, so the leaves stay at their open position. The guest does the same
+-- steps (remember open position, move to closed, IsInitialized); after that the replicated IsOpening
+-- opens and closes them as on the host.
 local M = {}
 local function safe(f, d) local ok, v = pcall(f); if ok then return v end; return d end
 local function valid(o) return o ~= nil and safe(function() return o:IsValid() end, false) end
@@ -68,6 +76,20 @@ local function module_colours(s, by_level)
   return table.concat(parts, ";")
 end
 
+-- shortcut: only actors whose name has "Con" (connections); widen if other module pieces differ.
+local function hidden_connections(s, by_level)
+  local lv = safe(function() return s.Level:GetFullName() end)
+  local t = {}
+  for _, c in ipairs(lv and by_level[lv] or {}) do
+    local o = nm(safe(function() return c:GetOwner() end))
+    if o:find("Con") and not safe(function() return c:IsVisible() end, true) then t[#t + 1] = o .. "." .. nm(c) end
+  end
+  table.sort(t)
+  return table.concat(t, ",")
+end
+
+local sent_vis = {} -- pc name -> module key -> hidden list sent
+
 local function host_tick(log, ch)
   local guests = {}
   for _, pc in ipairs(FindAllOf("BP_PlayerController_EdenAlpha_C") or {}) do
@@ -93,6 +115,14 @@ local function host_tick(log, ch)
       end
     end
     if n > 0 then log("paint: -> " .. pk .. " colours of " .. n .. " modules") end
+    sent_vis[pk] = sent_vis[pk] or {}
+    by_level = by_level or meshes_by_level()
+    local nv = 0
+    for _, m in ipairs(mods) do
+      local h = hidden_connections(m.s, by_level)
+      if sent_vis[pk][m.k] ~= h and ch.to_guest_quiet(pc, "vis|" .. m.k .. "|" .. h) then sent_vis[pk][m.k] = h; nv = nv + 1 end
+    end
+    if nv > 0 then log("paint: -> " .. pk .. " open passages of " .. nv .. " modules") end
   end
 end
 
@@ -111,8 +141,43 @@ function M.on_col(log, body)
   pending[k] = t
 end
 
+-- shortcut: only BP_DoorSide2Steps (the only door class seen in a ship so far); add others if they appear.
+local LEAVES = { { "DoorMeshesLeft", "LeftDoorOpen", "LeftDoorClosed" }, { "DoorMeshesLeft2ndPhase", "LeftDoor2ndOpen", "LeftDoor2ndClosed" },
+  { "DoorMeshesRight", "RightDoorOpen", "RightDoorClosed" }, { "DoorMeshesRight2ndPhase", "RightDoor2ndOpen", "RightDoor2ndClosed" } }
+local function vec(v) return { X = v.X, Y = v.Y, Z = v.Z } end
+
+local function init_doors(log)
+  local n = 0
+  for _, d in ipairs(FindAllOf("BP_DoorSide2Steps_C") or {}) do
+    if valid(d) and safe(function() return d.IsInitialized end, true) == false then
+      local ok = pcall(function()
+        for _, l in ipairs(LEAVES) do
+          local c = d[l[1]]
+          d[l[2]] = vec(c.RelativeLocation)
+          c:K2_SetRelativeLocation(vec(d[l[3]]), false, {}, false)
+          c:SetHiddenInGame(false, true)
+        end
+        d.IsInitialized = true
+        if d.IsOpening then d:OnRep_IsOpening() end
+      end)
+      if ok then n = n + 1 end
+    end
+  end
+  if n > 0 then log("paint: initialised " .. n .. " doors") end
+end
+
+local pending_vis, hidden_now = {}, {} -- module key -> set of "actor.comp"
+
+function M.on_vis(log, body)
+  local k, list = body:match("^vis|([^|]+)|(.*)$")
+  if not k then return end
+  local t = {}
+  for id in list:gmatch("[^,]+") do t[id] = true end
+  pending_vis[k] = t
+end
+
 local function guest_tick(log)
-  if next(pending) == nil then return end
+  if next(pending) == nil and next(pending_vis) == nil then return end
   local me
   for _, c in ipairs(FindAllOf("Eden_PlayerCharacter_C") or {}) do
     if valid(c) and safe(function() return c:IsLocallyControlled() end, false) then me = c end
@@ -158,6 +223,25 @@ local function guest_tick(log)
       done = done + 1
     end
   end
+  local opened = 0
+  for k, set in pairs(pending_vis) do
+    local L = levels[k]
+    if L then
+      by_level = by_level or meshes_by_level()
+      local old = hidden_now[k] or {}
+      for _, c in ipairs(by_level[L:GetFullName()] or {}) do
+        local id = nm(safe(function() return c:GetOwner() end)) .. "." .. nm(c)
+        if set[id] then
+          pcall(function() c:SetHiddenInGame(true, false) end); pcall(function() c:SetCollisionEnabled(0) end); opened = opened + 1
+        elseif old[id] then -- closed again on the host (module removed)
+          pcall(function() c:SetHiddenInGame(false, false) end); pcall(function() c:SetCollisionEnabled(3) end)
+        end
+      end
+      hidden_now[k] = set
+      pending_vis[k] = nil
+    end
+  end
+  if opened > 0 then log("paint: hid " .. opened .. " connection pieces (open passages)") end
   if done > 0 then log("paint: coloured " .. done .. " modules (" .. mids .. " new materials, " .. missing .. " slots not found)") end
 end
 
@@ -166,6 +250,7 @@ function M.install(log)
     local role = _G.COOP_ROLE
     if role == "host" then pcall(host_tick, log, package.loaded["channel"])
     elseif role == "client" then
+      pcall(init_doors, log)
       local ok, err = pcall(guest_tick, log)
       if not ok then log("paint: error " .. tostring(err)) end
     end

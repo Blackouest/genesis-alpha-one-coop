@@ -586,3 +586,13 @@
 - v64: the host does not mirror slot 6; its copy of the guest holsters (slot 0) instead. The PDA is the guest's own UI, and its world effect (painting) is already a server call of the pawn.
 - v64 result (two windows): guest T -> full PDA on the guest; the host's HUD keeps its own hints ("PDA [T]", "Construction de vaisseau [TAB]"). Whole-ship paint from the guest's PDA (script, `ColorModuleWithPreset(true)`) still repaints both sides. No crash.
 - Not checked: the PDA's beam-back hold (`OnPlayerStartsBeaming`) from the guest, now that the host's copy holds no PDA.
+## 2026-12-18: doors and passages (v65)
+- Dump of every level component (visibility, collision, position) on both sides, then diff:
+  - 76 components of connection actors (`BP_ConnectionCorridorSmall*`, `BP_ConnectionHubMedium*`, `BP_ConnectionDEFAULT*`, `BP_su_ConCrew*`) are hidden with no collision on the host (passages between joined modules) and shown with collision on the guest. The host-only module actors hide them.
+  - Left over: 3 plants (host-only actors) and 3 workstation screens (shown on the host, hidden on the guest); not handled.
+- Doors (`BP_DoorSide2Steps_C`, 7 in the start ship) are replicated actors, `IsOpening` replicated with `OnRep_IsOpening`. On the guest `IsInitialized` stayed false: `InitializeDoorway(BelongsToDivider, KeepTransform)` is called by the module actors, so only on the host. The leaves stayed at their open position (-120 instead of -62): the guest saw open doors where the host's were closed. Calling `InitializeDoorway(false, false)` from Lua fails (the first argument is an object).
+- v65 (`paint.lua`):
+  - host sends `vis|x,y,z|actor.comp,...` per module (hidden components of actors with "Con" in the name), again when the list changes; the guest hides them (`SetHiddenInGame`, no collision) and shows again the ones dropped from the list.
+  - guest every 2 s: for each uninitialised door, does what `InitializeDoorway` does (open position = current, leaves moved to closed, shown, `IsInitialized = true`, `OnRep_IsOpening` if already open).
+- v65 result (two windows, mod code only): "initialised 5 doors" then 2 more, "hid 72 connection pieces"; the diff shows no connection difference any more. Guest door closed like the host's; the guest walks to it, the host opens it (its copy of the guest is in the doorway) and the guest plays the opening and goes through into the greenhouse. No crash.
+- Not checked: a module built during play (new doors and passages), other door classes (`BP_DoorTurbolift`, `BP_DoorArc`).

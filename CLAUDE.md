@@ -77,6 +77,8 @@ Names below are the ones used so far; check they still exist before relying on t
 - v61 (tested 2026-12-18): full guest PDA (stand-in game mode while the PDA is in hand).
 - v62 (tested 2026-12-18): ship colours copied host to guest, mesh slot by mesh slot (`paint.lua`).
 - v64 (tested 2026-12-18): guest PDA not mirrored on the host (its widget wrote into the host HUD).
+- v65 (tested 2026-12-18): doors initialised on the guest (then replicated); passages between modules opened as on the host.
+- Trap: the module actors (`ModuleStructure`, host only) set up a lot in the levels (colours, passages, doors); look there when the guest's ship differs.
 - Trap: a client has no game mode, so every `GetCurrentGameMode` check (map, PDA, ...) fails on the guest.
 - Trap: both input events of one action (pressed/released) fire our hooks together; never trust which one ran.
 - Next: test on two real PCs over a virtual LAN (Radmin VPN, owner's choice; kit ready, waiting for a
