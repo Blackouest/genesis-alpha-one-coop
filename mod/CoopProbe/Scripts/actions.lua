@@ -87,6 +87,8 @@ local function slot_tick(log, ch)
   if n == nil or n == last_slot then return end
   last_slot = n
   ch.to_host(log, "slot|" .. n)
+  local map = package.loaded["map"]
+  if map then pcall(map.pda, log, n == 6) end
 end
 
 local function slot_for_guest(log, sender_pc, body)

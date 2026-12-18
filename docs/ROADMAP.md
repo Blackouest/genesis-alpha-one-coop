@@ -44,7 +44,7 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [x] Slot-2 weapon visible on the host (fixed by v60, checked by eye)
 - [x] Guest focus and Use on screens (v56: the game's interaction timers on the guest's pawn)
 - [x] Guest PDA opens with its entry list (v56)
-- [ ] Guest PDA: host's unlocks and the detail panel (player state unlocks)
+- [x] Guest PDA: all pages and the detail panel (v61: stand-in game mode while the PDA is in hand)
 - [x] Lockers for the guest: E opens the locker view (v56)
 - [x] Guest leaves the locker by walking away (> 400 units, as in solo; no key needed)
 - [x] Locker takes by the guest done again on the host, host stock copied to the guest (v58: turret case, ammo pack)

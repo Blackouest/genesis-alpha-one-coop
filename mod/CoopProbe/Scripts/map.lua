@@ -14,6 +14,22 @@ local function my_pawn()
   end
 end
 
+-- v61: the PDA (slot 6) lists the ship, paint, name and captain stats pages only when GetCurrentGameMode
+-- says "on the ship": same stand-in game mode as the map, on while the guest holds the PDA.
+function M.pda(log, on)
+  local me = my_pawn(); if not me then return end
+  local world = safe(function() return me:GetOuter():GetOuter() end)
+  local cdo = StaticFindObject("/Game/EdenAlpha1/Blueprints/FirstPersonGameMode.Default__FirstPersonGameMode_C")
+  if not (valid(world) and valid(cdo)) or M.busy then return end
+  local cur = safe(function() return world.AuthorityGameMode end)
+  if on and not valid(cur) then
+    M.pda_none = cur -- the empty value, put back on clear
+    world.AuthorityGameMode = cdo; log("pda: stand-in game mode on")
+  elseif not on and valid(cur) and nm(cur) == nm(cdo) and M.pda_none ~= nil then
+    world.AuthorityGameMode = M.pda_none; log("pda: stand-in game mode cleared=" .. tostring(not valid(world.AuthorityGameMode)))
+  end
+end
+
 function M.open(log)
   if M.busy then return end
   local me = my_pawn(); if not me then log("map: no local pawn"); return end
@@ -43,7 +59,8 @@ function M.open(log)
   local cdo = StaticFindObject("/Game/EdenAlpha1/Blueprints/FirstPersonGameMode.Default__FirstPersonGameMode_C")
   if not (valid(world) and valid(cdo)) then log("map: no world (" .. tostring(valid(world)) .. ") or game mode default (" .. tostring(valid(cdo)) .. ")"); return end
   local none = world.AuthorityGameMode
-  if valid(none) then log("map: this world has a game mode, not a guest?"); return end
+  if valid(none) and nm(none) ~= nm(cdo) then log("map: this world has a game mode, not a guest?"); return end
+  -- if it is the PDA's stand-in (M.pda), restore() puts it back and M.pda clears it when the PDA is put away
   world.AuthorityGameMode = cdo
   local function restore() world.AuthorityGameMode = none; log("map: game mode cleared=" .. tostring(not valid(world.AuthorityGameMode))) end
   local ok, err = pcall(function() me:ActivateBuildMode(false, false) end)

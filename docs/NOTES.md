@@ -567,3 +567,7 @@
 
 ## 2026-12-18: guest weapon seen from the host (v60)
 - Guest placed in the host's view by script, slot 2: the host sees weapon 21 (a rifle) floating where the guest stands. Guest back to slot 1: the host now sees the pistol. "Slot-2 weapon visible on the host" is fixed by the v60 slot sync. The guest has no body yet (first-person mesh only, separate roadmap item).
+## 2026-12-18: full PDA for the guest (v61)
+- Cause: not the player state unlocks. `MissionPadWidget.InitializeMultitool` adds the Genesis mission, captain stats, ship paint and ship name pages only when `PlayerLibrary.GetCurrentGameMode` says "on the ship" and not boarding. A client has no game mode, same as the map (v57).
+- v61: while the guest holds the PDA (inventory slot 6, seen by the v60 slot poll), `map.pda` points the guest world's `AuthorityGameMode` at `Default__FirstPersonGameMode_C`, and puts the empty value back when the slot changes. `map.open` accepts that stand-in if the map is opened with the PDA in hand.
+- v61 result (two windows): guest T -> PDA with Mission Genese, captain stats (detail panel with species, health, weapons, character model), alien ability, suit upgrades, transmissions, ship paint, ship name, tutorial. Put away -> "stand-in game mode cleared=true". No crash. Not tried: changing paint or name from the guest's PDA (world changes, would need the host).
