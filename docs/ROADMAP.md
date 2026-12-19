@@ -22,7 +22,7 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [x] Guest start position differs between host and guest: not reproduced in a fresh run (same spot on both sides; the gap came from test teleports)
 - [ ] Find what the guest's loading screen waits for (`LoadingScreen_Widget_C`), to replace the workaround
 - [x] Find why the host's screen goes black when the guest joins (HUD FadeOutBorder left opaque)
-- [ ] Separate save folder for test copies
+- [x] Separate save folder for test copies (`Launch_second_window.bat <suffix>`: `Saved_<suffix>`)
 - [ ] Find out whether the startup crash also happens without UE4SS
 
 ## Phase 4: choose the design
