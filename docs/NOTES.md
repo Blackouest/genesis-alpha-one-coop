@@ -922,3 +922,12 @@
 - The v92 hook (`p0.lua`) crashed the host on the way back (ntdll, as soon as `StopExpedition` ran): it read player
   pawns the map change was destroying. It now goes quiet for 30 s on `StartExpedition` / `StopExpedition` and for 10 s
   after any world change. With that, two round trips without a crash.
+
+## 2026-12-19: first import with exact names (tried, not kept)
+
+- Tried: the guest's first import of the ship (31 modules at the join) through `levels.load_named` instead of lining up
+  its counter, so a guest could leave and join again without restarting its game. All 31 got the host's names, but the
+  guest went back to the main menu one second later and crashed (ntdll only, no call stack).
+- Not kept: the join import stays on the counter alignment (works; a second join still needs a restart of the guest's
+  game). Difference with the trips, where `load_named` works: 31 throwaway copies + 31 instances in one tick, 11 s after
+  the map arrived instead of 20. Next try: spread the import over several ticks.
