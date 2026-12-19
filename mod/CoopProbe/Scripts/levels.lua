@@ -198,6 +198,26 @@ function M.host_watch(log, ch)
   end
 end
 
+local FAR, ZERO = { X = 0, Y = 0, Z = -500000 }, { Pitch = 0, Yaw = 0, Roll = 0 }
+-- next instance number of this process (uses one up), or nil
+function M.read_counter(pc, pkg)
+  local cdo = StaticFindObject("/Script/Engine.Default__LevelStreamingDynamic")
+  local probe = safe(function() return cdo:LoadLevelInstance(pc, pkg or "/Game/Maps/Structure/hm_Divider_Glass", FAR, ZERO, {}) end)
+  if not probe then return nil end
+  local n = tonumber(safe(function() return probe:GetWorldAssetPackageFName():ToString() end, ""):match("_LevelInstance_(%d+)$") or "")
+  drop(probe)
+  return n and n + 1
+end
+
+-- use up count instance numbers (host, before it rebuilds the ship: keeps its numbers ahead of the guest's)
+function M.burn(pc, count)
+  local cdo = StaticFindObject("/Script/Engine.Default__LevelStreamingDynamic")
+  for _ = 1, count do
+    local d = safe(function() return cdo:LoadLevelInstance(pc, "/Game/Maps/Structure/hm_Divider_Glass", FAR, ZERO, {}) end)
+    if d then drop(d) end
+  end
+end
+
 function M.guest_apply(log)
   if #M.adds == 0 and #M.dels == 0 then return end
   -- v89: loading a level while the guest is changing map crashed it (travel.lua sets busy_until)
@@ -205,10 +225,27 @@ function M.guest_apply(log)
   if tr and tr.busy_until and os.time() < tr.busy_until then return end
   local pc, world = world_of_local_pc()
   if not world then return end
+  -- v90: the map can change before travel.lua (1 s tick) sets busy_until: never load in the tick the world changed
+  local wname = safe(function() return world:GetFullName() end, "?")
+  if wname ~= M.apply_world then M.apply_world = wname; M.next_n = nil; return end
   local cdo = StaticFindObject("/Script/Engine.Default__LevelStreamingDynamic")
   -- The engine names instances from a per-process counter; the server drops a client that reports an
-  -- instance name it does not have. The guest's next number = highest loaded instance + 1 (the align
-  -- probe could not read the number back here and used one up: guest got _66 for the host's _63).
+  -- instance name it does not have. v90: read the real counter from a throwaway instance (its package name is
+  -- set at once); the old guess (highest loaded + 1) was wrong after an expedition (guess 63, real 125).
+  if not M.next_n and #M.adds > 0 then
+    M.next_n = M.read_counter(pc)
+    log("levels: guest instance counter read: next " .. tostring(M.next_n))
+  end
+  local function num(l) return tonumber(l:match("_LevelInstance_(%d+)$") or "") or 0 end
+  table.sort(M.adds, function(a, b) return num(a) < num(b) end)
+  -- v90: a big gap (after an expedition) is skipped 50 at a time with a small module: ~240 in one go crashed the guest
+  local gap = M.adds[1] and M.next_n and num(M.adds[1]) - M.next_n or 0
+  if gap > 50 then
+    M.burn(pc, 50)
+    M.next_n = M.next_n + 50
+    log("levels: skipped 50 instance numbers, " .. (gap - 50) .. " to go")
+    return
+  end
   if not M.next_n then
     local top = 0
     world.StreamingLevels:ForEach(function(_, e)
@@ -225,10 +262,7 @@ function M.guest_apply(log)
         log("levels: guest counter (" .. M.next_n .. ") is past the host's " .. want .. ": " .. name .. " would get another name, not loaded")
         name = nil
       elseif want then
-        for _ = M.next_n, want - 1 do -- use up numbers the host spent elsewhere
-          local d = safe(function() return cdo:LoadLevelInstance(pc, name, { X = 0, Y = 0, Z = -500000 }, { Pitch = 0, Yaw = 0, Roll = 0 }, {}) end)
-          if d then drop(d) end
-        end
+        M.burn(pc, want - M.next_n) -- use up numbers the host spent elsewhere
         M.next_n = want
       end
     end

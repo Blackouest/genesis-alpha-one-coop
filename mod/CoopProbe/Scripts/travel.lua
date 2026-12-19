@@ -31,6 +31,18 @@ local function tick(log)
     if last then
       log("travel: " .. tostring(_G.COOP_ROLE) .. " moved from " .. last .. " to " .. w)
       M.busy_until = os.time() + 20
+      local lv = package.loaded["levels"]
+      if lv then
+        lv.next_n = nil -- v90: the guest reads its real instance counter again
+        -- v90: back on the ship the guest must load the host's modules with the host's instance numbers, but
+        -- its counter grows more than the host's during a trip (125 vs 63). The host uses up numbers while
+        -- away so it rebuilds the ship above the guest's counter; the guest then skips up to the host's.
+        -- shortcut: fixed 300 per trip, enough for the ~62 the guest used; send the guest's counter if it ever falls short
+        if _G.COOP_ROLE == "host" and w:find("/Expeditions/", 1, true) then
+          local ok = pcall(lv.burn, pc, 300)
+          log("travel: host used up 300 level instance numbers -> " .. tostring(ok) .. ", next " .. tostring(lv.read_counter(pc)))
+        end
+      end
     end
     last, sent, nopawn, changed_at = w, {}, {}, (last and os.time() or 0)
   end

@@ -833,3 +833,24 @@
   (back to the main menu, no crash). Blocking that loading kept it connected but on a black screen. No engine log in
   the shipping build to see why; next: load the pieces one by one, or check what the client sends after a travel.
 - Trap: `StartExpedition` with an empty crew gives the host 0 health; with no crew left the clone rule then ends the game.
+
+## 2026-12-19: way back from an expedition (v90)
+
+- Cause of the v89 disconnect: back on the ship the host rebuilt its modules as `_LevelInstance_63..93`, but the guest's
+  real instance counter was elsewhere (125 once): the mod guessed it from the highest loaded instance. The guest then
+  reported `Gb_Bridge_LevelInstance_125`, a package the server does not have, and the server closed the connection
+  (seen with a hook on `ServerUpdateLevelVisibility` on the host).
+- A streaming level's instance name is readable at once with `GetWorldAssetPackageFName()` (no need to wait for the
+  load): the guest now reads its real counter from a throwaway instance.
+- The counter can only go up, so the host keeps ahead: on arriving on an expedition map it uses up 300 numbers (small
+  module loaded far away and dropped). Back on the ship the guest skips up to the host's numbers, 50 per 2 s:
+  skipping ~240 in one go (with the bridge level) crashed the guest (stack overflow).
+- No level loading in the 2 s tick where the guest's world changed (a skip had started during the map change).
+- Test: two round trips in a row, 31 modules with the host's names each time, guest connected, positions equal.
+- After an expedition the characters can be sick (game message "crew member sick", blurred view): game rule.
+- `AddMovementInput` from Lua moves a character only ~10 units in 2 s, host and guest alike, before and after an
+  expedition: not a movement test. Keys sent to the windows did not move either character this time: walking after
+  the way back is still to be checked by hand.
+- One world per server: when the host leaves for the planet the ship map is unloaded for everyone, so a player cannot
+  stay aboard. The shuttle compares the boarded player with player 0 (the host): a guest boarding alone does not
+  start the travel (not tried in game: the test save has no hangar).

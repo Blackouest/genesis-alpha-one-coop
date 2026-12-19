@@ -102,9 +102,11 @@ Names below are the ones used so far; check they still exist before relying on t
 - v86 (tested 2026-12-19): alien deaths sent to the guest (`adie|`), which plays the game's death visuals; guest shots kill aliens and aliens kill the guest.
 - v87 (tested 2026-12-19): infested shelters (egg nests, lichens, slime) started and cleared on the guest too (`infest.lua`, `shl|`).
 - v88 (tested 2026-12-19): infestations sent per guest and kept until its ship is imported (late join, saved nests); guest shots destroy nests.
-- v89 (tested 2026-12-19): the guest follows the host to a planet (`travel.lua`: host calls ClientTravel on the guest controller). Way back: guest disconnected after reloading the ship (open).
+- v89 (tested 2026-12-19): the guest follows the host to a planet (`travel.lua`: host calls ClientTravel on the guest controller). 
+- v90 (tested 2026-12-19): way back from a planet works (two trips in a row): host keeps its level numbers ahead, guest reads its real counter.
 - Trap: the game's map changes (expeditions) are seamless travels that never tell clients; the server ignores a client's ServerNotifyLoadedWorld unless it called ClientTravel on that controller.
-- Trap: loading and dropping the same level instance in one go crashes the guest.
+- Trap: loading and dropping the same level instance in one go crashes the guest; so does skipping ~240 instance numbers at once.
+- Trap: a level instance name is readable at once with `GetWorldAssetPackageFName()`; the guest's counter cannot be guessed from loaded levels.
 - Trap: the guest's own modules are swapped for the host's at the join; touching level actors before `levels.imported_at` + 15 s crashed the guest.
 - Trap: a host death with no crew left deletes the save (roguelike): keep a backup before alien tests.
 - Trap: never inspect a UFunction's parameters from Lua (`GetFunctionByName` + `ForEachProperty`): host crash. Use `tools/kismet.py`.
