@@ -27,7 +27,7 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 
 ## Phase 4: choose the design
 - [ ] Host authority: host runs the whole simulation, guest is a client of UE's own replication
-- [ ] List which game Blueprints assume a single player (GetPlayerController(0) / GetPlayerCharacter(0))
+- [x] List which game Blueprints assume a single player (GetPlayerController(0) / GetPlayerCharacter(0)): `docs/SINGLE_PLAYER.md` (2026-12-19, 379 functions, ranked list of what is left)
 
 ## Phase 5: build
 - [x] Ship layout sync on join (v54) and when modules are built (v66: tested); removal coded, not tested
