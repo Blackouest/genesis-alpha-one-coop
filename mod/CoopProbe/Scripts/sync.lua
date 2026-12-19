@@ -374,7 +374,7 @@ end
 
 -- guest, on a message from the host
 function M.on_host_message(log, body)
-  if body:sub(1, 5) == "wait|" then local cl = package.loaded["clones"]; return cl and cl.on_msg(log, body) or true end
+  if body:sub(1, 5) == "wait|" or body:sub(1, 5) == "over|" then local cl = package.loaded["clones"]; return cl and cl.on_msg(log, body) or true end
   for _, o in ipairs(FindAllOf("Eden_PlayerCharacter_C") or {}) do
     if valid(o) and not safe(function() return o:IsLocallyControlled() end, true) then
       safe(function() o.PlayerDamagePostProcess.bEnabled = false end)
@@ -419,6 +419,9 @@ function M.on_host_message(log, body)
     local p = me(); if not p then return true end
     local hud = safe(function() return p.PlayerHud end)
     if body == "dead|" then
+      -- v91: at the game over keep the screen readable (the "end of game" text) until the host sends us to the menu
+      local cl = package.loaded["clones"]
+      if cl and cl.over_msg then log("sync: I died, game over -> no fade"); return true end
       local a = valid(hud) and pcall(function() hud:StartFadeOut() end)
       log("sync: I died -> fade out " .. tostring(a))
     else

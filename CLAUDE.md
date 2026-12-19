@@ -103,6 +103,7 @@ Names below are the ones used so far; check they still exist before relying on t
 - v87 (tested 2026-12-19): infested shelters (egg nests, lichens, slime) started and cleared on the guest too (`infest.lua`, `shl|`).
 - v88 (tested 2026-12-19): infestations sent per guest and kept until its ship is imported (late join, saved nests); guest shots destroy nests.
 - v89 (tested 2026-12-19): the guest follows the host to a planet (`travel.lua`: host calls ClientTravel on the guest controller). 
+- v91 (tested 2026-12-19): game over with two players checked (host: final report, save deleted); the guest sees an end-of-game text (`over|`).
 - v90 (tested 2026-12-19): way back from a planet works (two trips in a row): host keeps its level numbers ahead, guest reads its real counter.
 - Trap: the game's map changes (expeditions) are seamless travels that never tell clients; the server ignores a client's ServerNotifyLoadedWorld unless it called ClientTravel on that controller.
 - Trap: loading and dropping the same level instance in one go crashes the guest; so does skipping ~240 instance numbers at once.

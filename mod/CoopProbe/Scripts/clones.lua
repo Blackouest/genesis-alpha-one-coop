@@ -38,6 +38,8 @@ local function who(p) return safe(function() return p:IsLocallyControlled() end,
 -- The game's own message boxes (log lines, intercom) take ids from its tables, so the text goes straight into
 -- the HUD's first log line, written again every 2 s while the player waits (UpdateLogMessages may rewrite it).
 local TEXT = "En attente d'un clone : vous reviendrez des qu'un membre d'equipage sera disponible."
+-- v91: the game over screen and final report run on the host only; the guest is then sent back to the menu
+local TEXT_OVER = "Fin de partie : les deux joueurs sont morts et aucun clone n'est disponible."
 M.msg_on = false
 local function my_hud()
   for _, p in ipairs(FindAllOf("Eden_PlayerCharacter_C") or {}) do
@@ -49,7 +51,7 @@ local function paint(on)
   local tb = valid(hud) and safe(function() return hud.TextBlock_LogMessage1 end)
   if not valid(tb) then return false end
   return pcall(function()
-    tb:SetText(FText(on and TEXT or ""))
+    tb:SetText(FText(on and (M.over_msg and TEXT_OVER or TEXT) or ""))
     tb:SetVisibility(on and 0 or 1)
     if not on then hud:UpdateLogMessages() end
   end)
@@ -64,6 +66,7 @@ end
 function M.on_msg(log, body)
   local v = body:match("^wait|(%d)$")
   if v then M.show(log, v == "1"); return true end
+  if body == "over|1" then M.over_msg = true; M.msg_on = false; M.show(log, true); return true end
 end
 
 local function tell(log, p, on)
@@ -126,6 +129,12 @@ local function tick(log)
     log("clones: a crew member is alive again -> promotion for the " .. who(first) .. ": " .. (ok and "ok" or tostring(err)))
   elseif #alive == 0 then
     M.waiting = {}; any_waiting = false; M.over = true
+    M.over_msg = true; M.msg_on = false; M.show(log, true)
+    local ch = package.loaded["channel"]
+    for _, p in ipairs(ps) do
+      local pc = safe(function() return p:GetController() end)
+      if who(p) == "guest" and ch and valid(pc) then ch.to_guest(log, pc, "over|1") end
+    end
     local ok, err = pcall(function() first:PromotionNewCaptain(true) end)
     log("clones: both players dead and no crew left -> the game's game over: " .. (ok and "ok" or tostring(err)))
   end

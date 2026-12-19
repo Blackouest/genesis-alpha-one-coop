@@ -882,3 +882,13 @@
 - The test save has no hangar. The hangar is builder module 35 (`BP_Bld_re_hangar_sml_C`). A search over 4712
   spots (128-unit grid around the 38 connection points, four turns) with the map's own check (test brush,
   `HasBuilderBrushConnection`, `CheckIsNotOverlapping`) found no spot. Next: a save with a hangar made by playing.
+
+## 2026-12-19: game over with two players (v91)
+
+- Test (two windows, crew emptied by a test script, players killed with Health = 0 + `PlayerDies()`; `ApplyDamage`
+  with no damage type did nothing): guest killed -> waits for a clone; host killed 12-15 s later -> "both players
+  dead and no crew left -> the game's game over". The host gets the game's game over then the final report
+  ("Rapport final du projet Genesis", map `ResultScreenMap`), and `Savegame2.sav` is deleted (restored from backup).
+- The guest was only sent back to the main menu when the host opened the report map (6 s later), on a black death fade.
+- v91: the host sends `over|1`; the guest writes "Fin de partie : les deux joueurs sont morts et aucun clone n'est
+  disponible." in the HUD line used for the clone wait, and skips its death fade. Seen on the guest's screen.
