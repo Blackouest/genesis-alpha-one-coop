@@ -757,3 +757,18 @@
 - v85 result (direct calls of `FindEnemy` with both players perceived): alien 150 from the guest and 526 from the host -> the guest
   (set by the hook); alien 150 from the host and 526 from the guest -> the host (the game's own choice).
 - Not checked: the guest's shots hurting an alien (the alien kept running off behind consoles), an alien hitting the guest.
+
+## 2026-12-19: combat with aliens (v86)
+- Guest shots hurt aliens: an Arachnoid02 (50 hp) in the corridor took 4 pistol shots from the guest and died on the host
+  (`IsDead` true, removed about 40 s later). Its death did not reach the guest: its copy stayed standing with 100 hp.
+- Aliens hurt the guest: a Nasty (`SpawnAlien(19, ...)`) next to the guest took it from 100 to 0, the guest went through
+  its fade, promotion panel and new crew member; the alien then went for a crew member, then the host.
+- v86 (`aliens.lua`): the host sends `adie|x|y|z` when an alien dies; the guest sets its nearest copy dead and calls the
+  game's `AttemptToLetCharacterDieVisuals`: its copy dropped into the death pose. Seen in one run.
+- In an earlier run a dead alien's copy stayed on the guest at 0,0,0 after the host removed it; in the v86 run it was
+  removed. v86 hides a dying copy found at the origin (fallback, not seen working).
+- Alien `Health` is not replicated (only the death matters on screen; no alien health bar seen).
+- Test trap: teleporting the guest from the host (`K2_TeleportTo` on the server's copy) left it stuck: the server kept it
+  in Falling mode, the client at another spot, neither moved again (ignore-input flags reset did not help). Restart
+  instead of teleporting the guest; teleporting the host and the aliens is fine.
+- `GameplayStatics.ApplyDamage`, `AttemptToSetCharacterDead` and `FellOutOfShipBP` from Lua did not kill an alien.

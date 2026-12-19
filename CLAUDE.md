@@ -99,6 +99,8 @@ Names below are the ones used so far; check they still exist before relying on t
 - v83 (tested 2026-12-18): the crew look as on the host on the guest (`crw|`, `body.lua`).
 - v84 (tested 2026-12-18): the guest's locker offers the host's weapons and taking one reaches the host (`rack|`, `locker.lua`).
 - v85 (tested 2026-12-18): aliens target the nearest player instead of always the host (`aliens.lua`, hook on `FindEnemy`).
+- v86 (tested 2026-12-19): alien deaths sent to the guest (`adie|`), which plays the game's death visuals; guest shots kill aliens and aliens kill the guest.
+- Trap (tests): never teleport the guest's pawn from the host: it stays stuck on both sides. Teleport the host or the aliens.
 - Trap: in a post-hook, an object out value reads as invalid but can be set with `param:set(v)`.
 - Trap: make aliens with `AlienLibrary.SpawnAlien(id, ...)`; never destroy them with `K2_DestroyActor` (host crash followed).
 - Trap: on a StaticMeshComponent, `SkeletalMesh` reads as a non-nil empty object: pick the mesh field by component type.

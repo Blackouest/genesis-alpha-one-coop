@@ -6,6 +6,9 @@
 -- values (the out values can be set there but not read: NewEnemy reads as an invalid object).
 -- Inside the hook only properties are read (UFunction calls return nothing there): positions come from
 -- RootComponent.RelativeLocation (world position for an unattached pawn).
+-- v86: an alien's death is not replicated (the guest's copy kept standing with full health, then stayed as a ghost
+-- at 0,0,0 once the host removed it). The host sends "adie|x|y|z" when an alien dies; the guest plays the game's
+-- death visuals on its nearest copy and hides it once the host's removal leaves it at the origin.
 local M = {}
 local function safe(f, d) local ok, v = pcall(f); if ok then return v end; return d end
 local function valid(o) return o ~= nil and safe(function() return o:IsValid() end, false) end
@@ -60,6 +63,65 @@ local function hook(log)
   log("aliens: hook FindEnemy -> " .. (ok and "ok" or tostring(err)))
 end
 
+local CLS = "AlienCharacterCLASS_C"
+local dead_sent = {}
+local function host_deaths(log)
+  local ch = package.loaded["channel"]
+  if not ch then return end
+  local msgs = {}
+  for _, a in ipairs(FindAllOf(CLS) or {}) do
+    if valid(a) and safe(function() return a.IsDead end, false) then
+      local k = a:GetAddress()
+      if not dead_sent[k] then
+        dead_sent[k] = true
+        local l = a:K2_GetActorLocation()
+        msgs[#msgs + 1] = string.format("adie|%.0f|%.0f|%.0f", l.X, l.Y, l.Z)
+      end
+    end
+  end
+  if #msgs == 0 then return end
+  for _, pc in ipairs(FindAllOf("BP_PlayerController_EdenAlpha_C") or {}) do
+    if valid(pc) and not safe(function() return pc:IsLocalController() end, true) then
+      for _, m in ipairs(msgs) do ch.to_guest_quiet(pc, m) end
+    end
+  end
+  log("aliens: -> " .. table.concat(msgs, " "))
+end
+
+local dying = {}
+function M.on_adie(log, body)
+  local x, y, z = body:match("^adie|([%-%d]+)|([%-%d]+)|([%-%d]+)$")
+  if not x then return end
+  local p = { X = tonumber(x), Y = tonumber(y), Z = tonumber(z) }
+  local best, bd
+  for _, a in ipairs(FindAllOf(CLS) or {}) do
+    if valid(a) and not safe(function() return a.IsDead end, false) then
+      local d = d2(a:K2_GetActorLocation(), p)
+      if not bd or d < bd then best, bd = a, d end
+    end
+  end
+  if not best or bd > 400 * 400 then log("aliens: death at " .. x .. "," .. y .. " but no alien there"); return end
+  safe(function() best.IsDead = true; best.Health = 0 end)
+  local ok = pcall(function() best:AttemptToLetCharacterDieVisuals() end)
+  dying[#dying + 1] = best
+  log("aliens: " .. best:GetFName():ToString() .. " dies (visuals " .. tostring(ok) .. ")")
+end
+
+-- the host's removal of a dead alien leaves the guest's copy at the origin: hide it there
+local function guest_ghosts()
+  for i = #dying, 1, -1 do
+    local a = dying[i]
+    if not valid(a) then table.remove(dying, i)
+    else
+      local l = a:K2_GetActorLocation()
+      if math.abs(l.X) + math.abs(l.Y) + math.abs(l.Z) < 1 then
+        pcall(function() a:SetActorHiddenInGame(true) end)
+        table.remove(dying, i)
+      end
+    end
+  end
+end
+
 -- the alien controller Blueprint is loaded with the first alien: hook it once it exists
 function M.install(log)
   -- the host's own pawn, found outside the hook (function calls inside it return nothing); a new pawn after a
@@ -69,6 +131,10 @@ function M.install(log)
     for _, p in ipairs(FindAllOf("Eden_PlayerCharacter_C") or {}) do
       if valid(p) and safe(function() return p:IsLocallyControlled() end, false) then M.host_addr = p:GetAddress() end
     end
+    return false
+  end)
+  GT_loop(500, function()
+    if _G.COOP_ROLE == "host" then host_deaths(log) elseif #dying > 0 then guest_ghosts() end
     return false
   end)
   GT_loop(5000, function()
