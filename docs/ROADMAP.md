@@ -34,7 +34,7 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [ ] Crew, clones, enemies and infestations (check what the Blueprints already replicate). Done: crew looks (v83), aliens replicated, aliens target the nearest player (v85), guest shots kill aliens, aliens hurt and kill the guest, alien deaths shown on the guest (v86), infestations (egg nests, lichens, slime) shown on the guest (v87), guest shots destroy a nest and its eggs hatch on both sides, saved nests reach a guest that joins later (v88)
 - [ ] Interactions: workstations (v74-v76: screens, state, guest working at one), tractor beam (v77, needs the same galaxy), doors, building UI
 - [x] Galaxy on the guest: suns, planets, hazards, merchants, rogues, transmissions, explored field and ship position copied (v78-v79); galaxy map screen not checked on the guest
-- [ ] Planet expeditions and level travel with two players
+- [ ] Planet expeditions and level travel with two players. v89: the guest follows the host to the planet map (host sends ClientTravel), gets a character, moves, both see each other. Left: planet ground and sky not loaded on the guest, guest disconnected 3 s after reloading the ship on the way back, real launch from the hangar not tried (test used SetupExpedition + StartExpedition)
 - [ ] Saves: host only; guest progress rules. Checked (v88): only the host writes a save (on leaving to the main menu, in C++ `UGenesisSaveGame`); the guest's save folder is never written. The game is a roguelike: a host death with no crew left deletes the save
 - [ ] DLC: same content on both sides?
 

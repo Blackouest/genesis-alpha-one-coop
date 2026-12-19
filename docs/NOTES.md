@@ -806,3 +806,30 @@
   as the host, no crash.
 - Trap: the game is a roguelike. While the guest was crashed, aliens killed the host, and with no crew left the game
   deleted `Savegame2.sav` (restored from `_backup_saves_v80_coophost`).
+
+## 2026-12-19: planet expeditions with two players (v89)
+
+- How the game does it: `GenesisPlayerCharacter.StartExpedition()` (C++, called by `BP_Harvester` once the shuttle
+  leaves) makes a seamless travel from the ship (`/Game/Maps/LoadGame`) to `/Game/Maps/Expeditions/ExpeditionMain`
+  (game mode `PlantExpeditionGameMode_C`), which streams a `PLANET_*` level and a `Suns/SKYBOX_*` level
+  (`_LevelInstance_1`, `_2`). `StopExpedition()` travels back to `LoadGame` and the ship is rebuilt (new instances 63..93).
+- Clients are never told: the guest's controller follows on the server, but the guest stays on the old map, and the
+  server ignores its `ServerNotifyLoadedWorld` (the engine only accepts it after the server called `ClientTravel` on
+  that controller, which counts the travel).
+- v89 (`travel.lua`): when its map changes, the host calls `ClientTravel(map, relative, seamless)` on each guest's
+  controller. The guest travels (through `TransitionMap`), the game gives it a character, and the guest re-runs the
+  character init (`initfix`) for 40 s. A guest still without a character after 20 s on an expedition map gets
+  `RestartPlayer` (not needed in the last runs).
+- Test (forced expedition from hot code: `SetupExpedition(ship position, 0, {})` + `StartExpedition()`; the host starts
+  at 0 health with no crew, so the test kept both players at 100): the guest arrived 1 s after the host, had its
+  character, moved (89,-90 -> 89,-217, same on both sides) and saw the host's body.
+- Guest crashes found and fixed:
+  - Loading the expedition sky level with our level code crashed the guest (twice): expedition levels are not loaded
+    on the guest for now, so it sees the shuttle but not the planet ground or sky.
+  - On the way back, the removal orders the host sent on the way out (the whole ship) were still queued and were
+    applied right after the ship's reload: loading and dropping the same level crashed the guest. A newer order for
+    the same spot now replaces an older one, and no level is loaded while the guest's map changes (`busy_until`).
+- Still broken: back on the ship, the guest reloads the 31 modules with the host's numbers and is disconnected 3 s later
+  (back to the main menu, no crash). Blocking that loading kept it connected but on a black screen. No engine log in
+  the shipping build to see why; next: load the pieces one by one, or check what the client sends after a travel.
+- Trap: `StartExpedition` with an empty crew gives the host 0 health; with no crew left the clone rule then ends the game.

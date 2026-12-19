@@ -113,9 +113,31 @@ M.recv, M.recv_n, M.recv_count = {}, nil, 0
 M.adds, M.dels = {}, {}
 function M.on_line(log, body)
   local add = body:match("^lvl%+|(.*)$")
-  if add then M.adds[#M.adds + 1] = add; return end
+  -- v89: expedition levels (sky, planet) crashed the guest when loaded this way; not loaded for now
+  if add and add:find("/Expeditions/", 1, true) then log("levels: expedition level not loaded on the guest: " .. add:match("^[^|]*")); return end
+  -- v89: orders wait while the guest changes map; a newer order for the same spot replaces an older one (a
+  -- removal sent on the way to a planet, applied after the ship's reload, dropped the piece just requested: crash)
+  local function spot(line)
+    local x, y, z = line:match("^[^|]+|([^|]+)|([^|]+)|([^|]+)")
+    if x then return string.format("%.0f,%.0f,%.0f", tonumber(x), tonumber(y), tonumber(z)) end
+  end
+  local function without(list, key, f)
+    local out = {}
+    for _, v in ipairs(list) do if f(v) ~= key then out[#out + 1] = v end end
+    return out
+  end
+  if add then
+    local k = spot(add)
+    if k then M.dels = without(M.dels, k, function(v) return v end) end
+    M.adds[#M.adds + 1] = add
+    return
+  end
   local del = body:match("^lvl%-|(.*)$")
-  if del then M.dels[#M.dels + 1] = del; return end
+  if del then
+    M.adds = without(M.adds, del, spot)
+    M.dels[#M.dels + 1] = del
+    return
+  end
   local i, n, line = body:match("^lvl|(%d+)|(%d+)|(.*)$")
   i, n = tonumber(i), tonumber(n)
   if not (i and n and line) then return end
@@ -178,6 +200,9 @@ end
 
 function M.guest_apply(log)
   if #M.adds == 0 and #M.dels == 0 then return end
+  -- v89: loading a level while the guest is changing map crashed it (travel.lua sets busy_until)
+  local tr = package.loaded["travel"]
+  if tr and tr.busy_until and os.time() < tr.busy_until then return end
   local pc, world = world_of_local_pc()
   if not world then return end
   local cdo = StaticFindObject("/Script/Engine.Default__LevelStreamingDynamic")
