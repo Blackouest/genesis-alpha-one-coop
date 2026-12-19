@@ -854,3 +854,20 @@
 - One world per server: when the host leaves for the planet the ship map is unloaded for everyone, so a player cannot
   stay aboard. The shuttle compares the boarded player with player 0 (the host): a guest boarding alone does not
   start the travel (not tried in game: the test save has no hangar).
+
+## 2026-12-19: one player on the planet, the other aboard (prototype)
+
+- Owner's choice: one player can go to the planet while the other stays on the ship. A server has one world, so the
+  game's own travel (whole server to `ExpeditionMain`) cannot do it.
+- Prototype (host alone, hot code): in the ship map, `LoadLevelInstance` of `/Game/Maps/Expeditions/ExpeditionMain`,
+  `PLANET_Hunanshang_Desert` and `Suns/SKYBOX_Huanshang_Sunset2Red`, all at X = 600000. No crash; loaded in ~20 s.
+  The host teleported there stood in the landed shuttle (`BP_Harvester`, its own `NetworkPlayerStart` at
+  600021,-90,245), then outside on the desert ground with the planet sky and the shuttle above. Back on the ship the
+  lighting was unchanged. The shuttle's shield worked on its own ("you are leaving the harvester's shield").
+- `ExpeditionMain` holds the landed shuttle (terminal, screens, health station, weapon rack, storage), deposits,
+  guards, alien spawners and an air dome. What is missing in the ship map is `PlantExpeditionGameMode` (crew spawn,
+  resources into the shuttle, alien eggs and ships, Genesis battle, pause) and the C++ expedition start/stop.
+- Plan: catch the game's expedition start (`StartExpedition`) and, instead of the travel, load those three levels
+  far away (host, then the guest through levels.lua), teleport the player who boarded the shuttle to its start,
+  bring them back to the hangar on `StopExpedition`, and redo the game mode's parts one by one (crew, resources,
+  aliens). The other player keeps playing aboard.
