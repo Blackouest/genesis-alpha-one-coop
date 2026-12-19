@@ -892,3 +892,14 @@
 - The guest was only sent back to the main menu when the host opened the report map (6 s later), on a black death fade.
 - v91: the host sends `over|1`; the guest writes "Fin de partie : les deux joueurs sont morts et aucun clone n'est
   disponible." in the HUD line used for the clone wait, and skips its death fade. Seen on the guest's screen.
+
+## 2026-12-19: player 0 on the host replaced by the right player (v92)
+
+- `p0.lua`: post hook on `GameplayStatics.GetPlayerCharacter`; the world context is the Blueprint asking; a rule per
+  class (alien enemy, weapon holder, player without oxygen, nearest player). Its return value replaces the game's.
+- The game asks ~2000 times a second (HUD, player, crew health bars): the hook only reads properties and caches the
+  rule per class. A sample over 5 s: crew 4672, HUD 3504, player 2396, motion tracker 30, tutorial 42.
+- First run included the crew: 57000 replacements a minute, all to turn crew health bars; taken out.
+- Test: Arachnoid with the guest as enemy -> behaviour 1 (attack), guest 100 -> 0 in 6 s, promotion as usual. Egg nests
+  (`BP_EggArachnoid01_C`) get the nearest player (25 a minute). No crash in three runs.
+- Not exercised: humanoid alien tasks (none in the ship), airlocks, explosions, samples, weapon bursts.

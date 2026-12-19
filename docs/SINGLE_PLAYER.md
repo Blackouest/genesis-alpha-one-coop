@@ -26,6 +26,16 @@ FirstPersonGameMode 22, structure 22, GameState 21, libraries 21, builders 11.
 | `BuilderMenuLibrary.DestructModule` | v69 (demolition done by the host) |
 | `BP_Harvester` (expedition start uses the host) | v89-v90 travel; one player per world: open, see NOTES |
 
+## v92: one hook for items 1-8 below (`p0.lua`)
+
+A post hook on `GameplayStatics.GetPlayerCharacter` looks at the Blueprint asking (world context) and, on the host
+with two players, returns another player: the alien's enemy for humanoid-alien tasks, the holder for weapons, a player
+without oxygen for airlocks, else the nearest player (explosions, lichens, eggs, samples, pickups). `GetEdenCharacter`
+goes through it too. Crew, bots, robots, Ida and ghosts are left out: they ask ~900 times a second only to turn a
+health bar or a head to the local screen. Seen working: egg nests ask and get the nearest player; an alien with the guest
+as enemy went into attack mode and killed it. Not seen firing yet: humanoid tasks (no humanoid alien in the test
+ship), airlocks, explosions, samples, weapons. Also asking in the ship and not handled: `BP_ShelterJeffreyArea_C`.
+
 ## To check, host side (the guest is ignored or the host gets it)
 
 Ranked by how much a co-op game meets it.
