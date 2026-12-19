@@ -871,3 +871,14 @@
   far away (host, then the guest through levels.lua), teleport the player who boarded the shuttle to its start,
   bring them back to the hangar on `StopExpedition`, and redo the game mode's parts one by one (crew, resources,
   aliens). The other player keeps playing aboard.
+
+## 2026-12-19: how the shuttle starts a trip, and a hangar for tests
+
+- The trip starts in `BP_Harvester`'s event graph: `GetEdenCharacter` (player 0, the host) then
+  `GenesisPlayerCharacter.StartExpedition()` (C++, no parameters, travel to the FName `ExpeditionMain` inside the
+  exe). A UE4SS hook cannot cancel a native call, so the start must be stopped earlier (idea: replace the
+  `GetEdenCharacter` out value with nothing for those two calls, so `StartExpedition` is called on None and skipped),
+  then the planet is loaded in the ship map instead. Needs the real launch to test.
+- The test save has no hangar. The hangar is builder module 35 (`BP_Bld_re_hangar_sml_C`). A search over 4712
+  spots (128-unit grid around the 38 connection points, four turns) with the map's own check (test brush,
+  `HasBuilderBrushConnection`, `CheckIsNotOverlapping`) found no spot. Next: a save with a hangar made by playing.
