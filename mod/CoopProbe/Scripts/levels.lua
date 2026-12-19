@@ -269,6 +269,7 @@ function M.import(log)
     end
   end
   GT_loop(2000, function() local ok, err = pcall(M.guest_apply, log); if not ok then log("levels: apply error " .. tostring(err)) end; return false end)
+  M.imported_at = os.time()
   log(string.format("import: %d/%d level instances requested, %d with the host's name; listing every 1 s for 6 s", okn, n, same))
   local ticks = 0
   GT_loop(1000, function()

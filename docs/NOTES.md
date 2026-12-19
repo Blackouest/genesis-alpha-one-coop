@@ -789,3 +789,20 @@
   nest and slime on both screens. `DestroyEggNest` on the host: the guest's nest and slime went away too.
 - Not seen: an egg hatching (no alien appeared during the test), the guest shooting a nest, infestations saved and loaded.
 - Test trap: `GetFunctionByName` + `ForEachProperty` on a UFunction from Lua crashed the host (Fatal error).
+
+## 2026-12-19: nests shot by the guest, saved infestations, saves (v88)
+
+- Guest shooting a nest (pistol, 9 shots at `BP_ShelterMainArea10`): the host's nest was destroyed, the host sent
+  `shl|-83|-692|0`, the guest's nest and slime went away, and 3 aliens hatched on the host, seen as 3 aliens on the guest.
+- Saves: only the host writes one (C++ `UGenesisSaveGame`, filled by `Genesis_GameInstance.GetSaveGameData`), here when
+  it went back to the main menu. The guest's save folder was not written in any session. Nothing to do for now: the
+  guest's progress is the host's ship.
+- Reload with infestations: the host sent the 12 saved nests once, at the join, before the guest's shelters existed,
+  so the guest got none. v88: the host remembers what it told each guest controller, and the guest keeps the
+  messages it cannot place yet and retries every 2 s.
+- The first retry crashed the guest (Unhandled exception) right after it started the nests: its own modules (from its
+  save) are swapped for the host's at the join. v88 waits until the import is 15 s old (`levels.imported_at`).
+- Test (backup save, 3 shelters infested on the host before the join): guest 3 occupied, 3 nests, 4 slime grown, same
+  as the host, no crash.
+- Trap: the game is a roguelike. While the guest was crashed, aliens killed the host, and with no crew left the game
+  deleted `Savegame2.sav` (restored from `_backup_saves_v80_coophost`).

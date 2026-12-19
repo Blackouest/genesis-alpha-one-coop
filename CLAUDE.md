@@ -101,6 +101,9 @@ Names below are the ones used so far; check they still exist before relying on t
 - v85 (tested 2026-12-18): aliens target the nearest player instead of always the host (`aliens.lua`, hook on `FindEnemy`).
 - v86 (tested 2026-12-19): alien deaths sent to the guest (`adie|`), which plays the game's death visuals; guest shots kill aliens and aliens kill the guest.
 - v87 (tested 2026-12-19): infested shelters (egg nests, lichens, slime) started and cleared on the guest too (`infest.lua`, `shl|`).
+- v88 (tested 2026-12-19): infestations sent per guest and kept until its ship is imported (late join, saved nests); guest shots destroy nests.
+- Trap: the guest's own modules are swapped for the host's at the join; touching level actors before `levels.imported_at` + 15 s crashed the guest.
+- Trap: a host death with no crew left deletes the save (roguelike): keep a backup before alien tests.
 - Trap: never inspect a UFunction's parameters from Lua (`GetFunctionByName` + `ForEachProperty`): host crash. Use `tools/kismet.py`.
 - Trap (tests): never teleport the guest's pawn from the host: it stays stuck on both sides. Teleport the host or the aliens.
 - Trap: in a post-hook, an object out value reads as invalid but can be set with `param:set(v)`.

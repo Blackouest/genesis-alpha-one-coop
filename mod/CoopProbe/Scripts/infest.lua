@@ -21,28 +21,27 @@ local function state(s)
   return safe(function() return s.AlienIDToSpawn end, 0) or 0
 end
 
+-- what each guest controller was told, so a guest that joins later (or rejoins) gets every infestation
 local sent = {}
 local function host_tick(log)
   local ch = package.loaded["channel"]
   if not ch then return end
-  local msgs = {}
+  local states = {}
   for _, s in ipairs(FindAllOf(CLS) or {}) do
-    if valid(s) then
-      local k = key(s)
-      local st = state(s)
-      if (sent[k] or 0) ~= st then msgs[#msgs + 1] = { k, st } end
-    end
+    if valid(s) then states[#states + 1] = { key(s), state(s) } end
   end
-  if #msgs == 0 then return end
-  local pcs = {}
   for _, pc in ipairs(FindAllOf("BP_PlayerController_EdenAlpha_C") or {}) do
-    if valid(pc) and not safe(function() return pc:IsLocalController() end, true) then pcs[#pcs + 1] = pc end
-  end
-  if #pcs == 0 then return end -- nobody to tell yet: try again once a guest is there
-  for _, m in ipairs(msgs) do
-    for _, pc in ipairs(pcs) do ch.to_guest_quiet(pc, "shl|" .. m[1] .. "|" .. m[2]) end
-    sent[m[1]] = m[2]
-    log("infest: -> shl|" .. m[1] .. "|" .. m[2])
+    if valid(pc) and not safe(function() return pc:IsLocalController() end, true) then
+      local who = pc:GetFName():ToString()
+      sent[who] = sent[who] or {}
+      local told = sent[who]
+      for _, m in ipairs(states) do
+        if (told[m[1]] or 0) ~= m[2] and ch.to_guest_quiet(pc, "shl|" .. m[1] .. "|" .. m[2]) then
+          told[m[1]] = m[2]
+          log("infest: -> " .. who .. " shl|" .. m[1] .. "|" .. m[2])
+        end
+      end
+    end
   end
 end
 
@@ -65,11 +64,26 @@ local function display_only(egg)
   pcall(function() egg:SetActorEnableCollision(false) end)
 end
 
+-- messages that came before the guest's modules were loaded (a saved infestation, sent at the join): retried
+local pending, npending = {}, 0
+-- the guest's own modules (from its save) are swapped for the host's at the join: touching a shelter before that
+-- crashed the guest when its module went away; wait until the import is 15 s old
+local function ship_ready()
+  local lv = package.loaded["levels"]
+  return lv and lv.imported_at and os.time() - lv.imported_at >= 15
+end
+
 function M.on_shl(log, body)
   local x, y, id = body:match("^shl|([%-%d]+)|([%-%d]+)|(%d+)$")
   if not x then return end
-  local s = find_shelter(tonumber(x), tonumber(y))
-  if not s then log("infest: no shelter at " .. x .. "," .. y); return end
+  local s = ship_ready() and find_shelter(tonumber(x), tonumber(y))
+  if not s then
+    if not pending[x .. "|" .. y] then npending = npending + 1 end
+    pending[x .. "|" .. y] = body
+    if npending == 1 or npending % 10 == 0 then log("infest: no shelter at " .. x .. "," .. y .. " yet, " .. npending .. " waiting") end
+    return
+  end
+  if pending[x .. "|" .. y] then pending[x .. "|" .. y] = nil; npending = npending - 1 end
   id = tonumber(id)
   if id > 0 then
     if state(s) == id then return end
@@ -89,7 +103,12 @@ end
 
 function M.install(log)
   GT_loop(2000, function()
-    if _G.COOP_ROLE == "host" then host_tick(log) end
+    if _G.COOP_ROLE == "host" then host_tick(log)
+    elseif npending > 0 then
+      local list = {}
+      for _, b in pairs(pending) do list[#list + 1] = b end
+      for _, b in ipairs(list) do M.on_shl(log, b) end
+    end
     return false
   end)
 end
