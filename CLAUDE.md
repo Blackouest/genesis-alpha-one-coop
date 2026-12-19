@@ -60,7 +60,7 @@ Names below are the ones used so far; check they still exist before relying on t
 - Everything the guest pawn's Blueprints do for feedback targets player 0 = the host (shake, HUD,
   fades, hints, promotion). The host undoes it and the guest replays it locally (`sync.lua`).
 - Kit for a friend (UE4SS + mod + host.txt + French notice): `pwsh tools/make_kit.ps1`, writes `../kit-genesis-coop.zip` (never commit it).
-- Kismet disassembly: `tools/kismet.py` (memory offsets), `tools/pakread.py` (pak v8, zlib).
+- Kismet disassembly: `tools/kismet.py` (`dism` gives memory offsets, the ones event stubs use: follow ubergraphs with it), `tools/pakread.py` (pak v8, zlib).
 
 ## Current state (2026-12-17)
 
@@ -103,6 +103,7 @@ Names below are the ones used so far; check they still exist before relying on t
 - v87 (tested 2026-12-19): infested shelters (egg nests, lichens, slime) started and cleared on the guest too (`infest.lua`, `shl|`).
 - v88 (tested 2026-12-19): infestations sent per guest and kept until its ship is imported (late join, saved nests); guest shots destroy nests.
 - v89 (tested 2026-12-19): the guest follows the host to a planet (`travel.lua`: host calls ClientTravel on the guest controller). 
+- v94 (tested 2026-12-19): the guest's loading screen waits for a planet start (no game mode on a client); hidden with the game's `DisplayLoadingScreen(false)`.
 - v93 (tested 2026-12-19): guest loads new levels under the host's exact names (`CreateInstance`): planet ground and sky on the guest; p0 hook quiet during trips (it crashed the host).
 - v92 (tested 2026-12-19): host Blueprints asking for player 0 get the right player (`p0.lua`, hook on GetPlayerCharacter); aliens and egg nests seen, the rest not yet exercised.
 - v91 (tested 2026-12-19): game over with two players checked (host: final report, save deleted); the guest sees an end-of-game text (`over|`).

@@ -20,7 +20,7 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [x] Third-person body for remote players (v82: crew body and animation fed by the mod; weapon still at the first-person hand, same body for everyone)
 - [x] Crew looks on the guest (v83: body, suit, head, helmet sent by the host, `crw|`)
 - [x] Guest start position differs between host and guest: not reproduced in a fresh run (same spot on both sides; the gap came from test teleports)
-- [ ] Find what the guest's loading screen waits for (`LoadingScreen_Widget_C`), to replace the workaround
+- [x] Find what the guest's loading screen waits for (`LoadingScreen_Widget_C`), to replace the workaround (v94: it waits for a planet start; hidden with the game's own `DisplayLoadingScreen(false)`)
 - [x] Find why the host's screen goes black when the guest joins (HUD FadeOutBorder left opaque)
 - [x] Separate save folder for test copies (`Launch_second_window.bat <suffix>`: `Saved_<suffix>`)
 - [ ] Find out whether the startup crash also happens without UE4SS

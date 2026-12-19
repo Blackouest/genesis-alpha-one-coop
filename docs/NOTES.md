@@ -931,3 +931,17 @@
 - Not kept: the join import stays on the counter alignment (works; a second join still needs a restart of the guest's
   game). Difference with the trips, where `load_named` works: 31 throwaway copies + 31 instances in one tick, 11 s after
   the map arrived instead of 20. Next try: spread the import over several ticks.
+
+## 2026-12-19: what the guest's loading screen waits for (v94)
+
+- `tools/kismet.py ... dism` (memory offsets) is the mode to use when following an ubergraph: event stubs call
+  `ExecuteUbergraph_X(N)` with in-memory offsets; the plain `dis` offsets stop matching after the first object refs.
+- The only call that hides the loading screen in play is `PlayerHud.DisplayLoadingScreen(false)` in the character's
+  `OnPlanetExpeditionBegin`; `InitializeHud` (from `CreatePlayerHud`) hides it when the HUD is made.
+- `Eden_PlayerCharacter.ReceiveBeginPlay`: makes the HUD, then `GetCurrentGameMode`: on the ship it spawns the builder
+  character and stops; otherwise (planet) it calls `DisplayLoadingScreen(true)` and ignores look and move input until
+  `OnPlanetExpeditionBegin`. A client has no game mode, so the guest always takes the planet path, on the ship too, and
+  nothing ever calls the end of it: that is the stuck loading screen and the frozen input (`inputfix.lua`).
+- v94 (`reveal.lua`): the guest calls its HUD's `DisplayLoadingScreen(false)`; a loading-screen widget still shown
+  after that is collapsed and removed as before. Test: two of three widgets hidden by the game's call, one removed by
+  the fallback; guest in game and connected.
