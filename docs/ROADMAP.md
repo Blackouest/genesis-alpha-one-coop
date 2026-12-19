@@ -31,7 +31,7 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 
 ## Phase 5: build
 - [x] Ship layout sync on join (v54) and when modules are built (v66: tested); removal coded, not tested
-- [ ] Crew, clones, enemies and infestations (check what the Blueprints already replicate). Done: crew looks (v83), aliens replicated, aliens target the nearest player (v85), guest shots kill aliens, aliens hurt and kill the guest, alien deaths shown on the guest (v86). Left: infestations
+- [ ] Crew, clones, enemies and infestations (check what the Blueprints already replicate). Done: crew looks (v83), aliens replicated, aliens target the nearest player (v85), guest shots kill aliens, aliens hurt and kill the guest, alien deaths shown on the guest (v86), infestations (egg nests, lichens, slime) shown on the guest (v87). Left: eggs hatching seen with two players, guest shooting a nest
 - [ ] Interactions: workstations (v74-v76: screens, state, guest working at one), tractor beam (v77, needs the same galaxy), doors, building UI
 - [x] Galaxy on the guest: suns, planets, hazards, merchants, rogues, transmissions, explored field and ship position copied (v78-v79); galaxy map screen not checked on the guest
 - [ ] Planet expeditions and level travel with two players

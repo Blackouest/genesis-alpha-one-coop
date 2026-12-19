@@ -772,3 +772,20 @@
   in Falling mode, the client at another spot, neither moved again (ignore-input flags reset did not help). Restart
   instead of teleporting the guest; teleporting the host and the aliens is fine.
 - `GameplayStatics.ApplyDamage`, `AttemptToSetCharacterDead` and `FellOutOfShipBP` from Lua did not kill an alien.
+
+## 2026-12-19: infestations (v87)
+- How the game does it: each module holds "shelters" (`BP_Shelter_CLASS`: `BP_ShelterMainArea*`, `BP_ShelterJeffreyArea*`,
+  93 in the test ship, level actors on both sides). `Shelter.InitializeEggNest(AlienID)` spawns the egg nest
+  (`BP_EggNestAlienEgg`) or a lichen, sets up the shelter's slime actors (`BP_AlienSlime_CLASS`, 147 in the ship) and turns on
+  the tick that grows them. `GameInstance.SpawnEggNest(shelter, id)` only calls it; an alien's `LayEgg` reaches it on the
+  host only (`HasAuthority`). Destroying the nest runs the shelter's `OnEggNestDestroyed`: rot the slime, hide the
+  dripping, `IsOccupied` false.
+- Before v87: shelters and slime identical on both sides at the start (no infestation in the test save); an infestation
+  made on the host would stay host-only (shelters are not replicated).
+- v87 (`infest.lua`): the host sends `shl|x|y|id` when a shelter's infestation changes (0 = cleared); the guest calls
+  `InitializeEggNest(id)` on the shelter at that spot and keeps the nest for display only (tick and collision off: eggs
+  hatch on the host); on 0 it rots the slime, hides the dripping and the nest.
+- Test (two shelters infested from the host with alien 1): both sides 2 occupied, 2 nests, 3 slime actors grown, the same
+  nest and slime on both screens. `DestroyEggNest` on the host: the guest's nest and slime went away too.
+- Not seen: an egg hatching (no alien appeared during the test), the guest shooting a nest, infestations saved and loaded.
+- Test trap: `GetFunctionByName` + `ForEachProperty` on a UFunction from Lua crashed the host (Fatal error).

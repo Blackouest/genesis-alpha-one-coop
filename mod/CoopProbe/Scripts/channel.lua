@@ -82,6 +82,11 @@ function M.install(log)
           if bd then bd.on_crw(log, body) end
           return
         end
+        if body:sub(1, 4) == "shl|" then
+          local inf = package.loaded["infest"]
+          if inf then ExecuteInGameThread(function() inf.on_shl(log, body) end) end
+          return
+        end
         if body:sub(1, 5) == "adie|" then
           local al = package.loaded["aliens"]
           if al then ExecuteInGameThread(function() al.on_adie(log, body) end) end
