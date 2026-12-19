@@ -903,3 +903,22 @@
 - Test: Arachnoid with the guest as enemy -> behaviour 1 (attack), guest 100 -> 0 in 6 s, promotion as usual. Egg nests
   (`BP_EggArachnoid01_C`) get the nearest player (25 a minute). No crash in three runs.
 - Not exercised: humanoid alien tasks (none in the ship), airlocks, explosions, samples, weapon bursts.
+
+## 2026-12-19: planet ground and sky on the guest, levels named like the host's (v93)
+
+- `ULevelStreaming.CreateInstance(name)` (Blueprint-callable in 4.23) copies a streaming level (package, transform)
+  under a chosen short name in the same folder. The guest now loads every level the host adds as: throwaway
+  `LoadLevelInstance` (dropped before it loads) + `CreateInstance(host's instance name)` (`levels.load_named`).
+  No instance counter to line up any more: the v90 skips (guest) and the 300 numbers used up per trip (host) are gone.
+  The join import still uses the old counter alignment (unchanged, it works).
+- The guest's counter can hand out the very name wanted, and a name can arrive twice: `load_named` first looks for a
+  streaming level already holding that name and shows it (8 of 31 modules failed before that).
+- The host told levels apart by position only: the planet ground and its sky sit at the same spot, and the planet sat
+  where a ship module had been, so it was never sent. Keys are now "x,y,z|instance name"; on each map change the host
+  forgets what the guests had (their new world has none of it).
+- Test: two round trips in a row, guest connected all along; on the planet `PLANET_Hunanshang_Desert_LevelInstance_1`
+  and `SKYBOX_..._LevelInstance_2` loaded and visible on the guest; back on the ship 31 modules, every name equal to
+  the host's (99/99 over the run). Not seen with the guest's own eyes outside the shuttle (keys do not reach its window).
+- The v92 hook (`p0.lua`) crashed the host on the way back (ntdll, as soon as `StopExpedition` ran): it read player
+  pawns the map change was destroying. It now goes quiet for 30 s on `StartExpedition` / `StopExpedition` and for 10 s
+  after any world change. With that, two round trips without a crash.

@@ -79,7 +79,8 @@ local function line_of(sl)
     local p, y, r = quat_to_rot(rot)
     local name = (pkg ~= "" and pkg ~= "None") and pkg or asset
     return string.format("%s|%f|%f|%f|%f|%f|%f|%s", name, loc.X, loc.Y, loc.Z, p, y, r, inst),
-      string.format("%.0f,%.0f,%.0f", loc.X, loc.Y, loc.Z), pkg, asset, lvlpkg, loc, p, y, r, inst
+      -- v93: the key holds the instance name too: the planet ground and its sky sit at the same spot
+      string.format("%.0f,%.0f,%.0f|%s", loc.X, loc.Y, loc.Z, inst), pkg, asset, lvlpkg, loc, p, y, r, inst
 end
 
 function M.export(log, nowrite)
@@ -113,8 +114,6 @@ M.recv, M.recv_n, M.recv_count = {}, nil, 0
 M.adds, M.dels = {}, {}
 function M.on_line(log, body)
   local add = body:match("^lvl%+|(.*)$")
-  -- v89: expedition levels (sky, planet) crashed the guest when loaded this way; not loaded for now
-  if add and add:find("/Expeditions/", 1, true) then log("levels: expedition level not loaded on the guest: " .. add:match("^[^|]*")); return end
   -- v89: orders wait while the guest changes map; a newer order for the same spot replaces an older one (a
   -- removal sent on the way to a planet, applied after the ship's reload, dropped the piece just requested: crash)
   local function spot(line)
@@ -132,7 +131,7 @@ function M.on_line(log, body)
     M.adds[#M.adds + 1] = add
     return
   end
-  local del = body:match("^lvl%-|(.*)$")
+  local del = body:match("^lvl%-|([^|]*)")  -- the spot; v93 hosts add "|instance name"
   if del then
     M.adds = without(M.adds, del, spot)
     M.dels[#M.dels + 1] = del
@@ -156,8 +155,8 @@ function M.send(log, ch, pc)
   log("levels: sent " .. #lines .. " ship pieces to the guest")
   local known = {}
   for _, line in ipairs(lines) do
-    local x, y, z = line:match("^[^|]+|([^|]+)|([^|]+)|([^|]+)|")
-    if x then known[string.format("%.0f,%.0f,%.0f", tonumber(x), tonumber(y), tonumber(z))] = true end
+    local x, y, z, inst = line:match("^[^|]+|([^|]+)|([^|]+)|([^|]+)|[^|]+|[^|]+|[^|]+|([^|]*)$")
+    if x then known[string.format("%.0f,%.0f,%.0f|%s", tonumber(x), tonumber(y), tonumber(z), inst)] = true end
   end
   M.known = M.known or {}
   M.known[pc:GetFName():ToString()] = { pc = pc, keys = known }
@@ -198,24 +197,33 @@ function M.host_watch(log, ch)
   end
 end
 
-local FAR, ZERO = { X = 0, Y = 0, Z = -500000 }, { Pitch = 0, Yaw = 0, Roll = 0 }
--- next instance number of this process (uses one up), or nil
-function M.read_counter(pc, pkg)
-  local cdo = StaticFindObject("/Script/Engine.Default__LevelStreamingDynamic")
-  local probe = safe(function() return cdo:LoadLevelInstance(pc, pkg or "/Game/Maps/Structure/hm_Divider_Glass", FAR, ZERO, {}) end)
-  if not probe then return nil end
-  local n = tonumber(safe(function() return probe:GetWorldAssetPackageFName():ToString() end, ""):match("_LevelInstance_(%d+)$") or "")
-  drop(probe)
-  return n and n + 1
-end
-
--- use up count instance numbers (host, before it rebuilds the ship: keeps its numbers ahead of the guest's)
-function M.burn(pc, count)
-  local cdo = StaticFindObject("/Script/Engine.Default__LevelStreamingDynamic")
-  for _ = 1, count do
-    local d = safe(function() return cdo:LoadLevelInstance(pc, "/Game/Maps/Structure/hm_Divider_Glass", FAR, ZERO, {}) end)
-    if d then drop(d) end
+-- v93: load a level under a chosen instance name. LoadLevelInstance picks the name from a per-process counter;
+-- ULevelStreaming.CreateInstance(name) copies a streaming level (package, transform) under the given short name, in
+-- the same folder. The source is dropped before it loads.
+function M.load_named(pc, pkg, loc, rot, inst)
+  local function short(sl) return (safe(function() return sl:GetWorldAssetPackageFName():ToString() end, "") or ""):match("[^/]+$") end
+  local function show(sl)
+    pcall(function() sl:SetIsRequestingUnloadAndRemoval(false) end)
+    pcall(function() sl:SetShouldBeLoaded(true) end)
+    pcall(function() sl:SetShouldBeVisible(true) end)
+    return sl
   end
+  local world = safe(function() return pc:GetWorld() end)
+  -- already there (sent twice, or an earlier throwaway copy holds that name): use it
+  local found
+  if world and inst and inst ~= "" then
+    world.StreamingLevels:ForEach(function(_, e) local sl = e:get(); if not found and short(sl) == inst then found = sl end end)
+  end
+  if found then return show(found) end
+  local cdo = StaticFindObject("/Script/Engine.Default__LevelStreamingDynamic")
+  local src = safe(function() return cdo:LoadLevelInstance(pc, pkg, loc, rot, {}) end)
+  if not src then return nil end
+  -- the guest's own counter can hand out the very name wanted (both counters run in the same range)
+  if inst == nil or inst == "" or short(src) == inst then return src end
+  drop(src)
+  local sl = safe(function() return src:CreateInstance(inst) end)
+  if not (sl and safe(function() return sl:IsValid() end, false)) then return nil end
+  return show(sl)
 end
 
 function M.guest_apply(log)
@@ -227,55 +235,14 @@ function M.guest_apply(log)
   if not world then return end
   -- v90: the map can change before travel.lua (1 s tick) sets busy_until: never load in the tick the world changed
   local wname = safe(function() return world:GetFullName() end, "?")
-  if wname ~= M.apply_world then M.apply_world = wname; M.next_n = nil; return end
-  local cdo = StaticFindObject("/Script/Engine.Default__LevelStreamingDynamic")
-  -- The engine names instances from a per-process counter; the server drops a client that reports an
-  -- instance name it does not have. v90: read the real counter from a throwaway instance (its package name is
-  -- set at once); the old guess (highest loaded + 1) was wrong after an expedition (guess 63, real 125).
-  if not M.next_n and #M.adds > 0 then
-    M.next_n = M.read_counter(pc)
-    log("levels: guest instance counter read: next " .. tostring(M.next_n))
-  end
-  local function num(l) return tonumber(l:match("_LevelInstance_(%d+)$") or "") or 0 end
-  table.sort(M.adds, function(a, b) return num(a) < num(b) end)
-  -- v90: a big gap (after an expedition) is skipped 50 at a time with a small module: ~240 in one go crashed the guest
-  local gap = M.adds[1] and M.next_n and num(M.adds[1]) - M.next_n or 0
-  if gap > 50 then
-    M.burn(pc, 50)
-    M.next_n = M.next_n + 50
-    log("levels: skipped 50 instance numbers, " .. (gap - 50) .. " to go")
-    return
-  end
-  if not M.next_n then
-    local top = 0
-    world.StreamingLevels:ForEach(function(_, e)
-      local n = tonumber(safe(function() return e:get():GetLoadedLevel():GetOuter():GetOuter():GetFName():ToString() end, ""):match("_LevelInstance_(%d+)$") or "")
-      if n and n > top then top = n end
-    end)
-    M.next_n = top + 1
-  end
+  if wname ~= M.apply_world then M.apply_world = wname; return end
+  -- v93: each piece is loaded under the host's exact instance name (load_named); no counter to line up any more
   for _, line in ipairs(M.adds) do
     local name, x, y, z, p, yw, r, inst = line:match("^([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]*)$")
     if name then
-      local want = tonumber(inst:match("_LevelInstance_(%d+)$") or "")
-      if want and want < M.next_n then
-        log("levels: guest counter (" .. M.next_n .. ") is past the host's " .. want .. ": " .. name .. " would get another name, not loaded")
-        name = nil
-      elseif want then
-        M.burn(pc, want - M.next_n) -- use up numbers the host spent elsewhere
-        M.next_n = want
-      end
-    end
-    if name then
-      M.next_n = M.next_n + 1
-      local res = safe(function() return cdo:LoadLevelInstance(pc, name, { X = tonumber(x), Y = tonumber(y), Z = tonumber(z) },
-        { Pitch = tonumber(p), Yaw = tonumber(yw), Roll = tonumber(r) }, {}) end)
-      log("levels: loading new ship piece " .. name .. " as number " .. (M.next_n - 1) .. " (host " .. inst .. ")")
-      GT_delay(3000, function() -- the instance name can only be read once the level is loaded
-        local got = safe(function() return res:GetLoadedLevel():GetOuter():GetOuter():GetFName():ToString() end, "?")
-        log("levels: new ship piece loaded on the guest as " .. tostring(got) .. " (host " .. inst .. ")")
-        return true
-      end)
+      local res = M.load_named(pc, name, { X = tonumber(x), Y = tonumber(y), Z = tonumber(z) },
+        { Pitch = tonumber(p), Yaw = tonumber(yw), Roll = tonumber(r) }, inst)
+      log("levels: loading " .. name .. " as " .. tostring(res and safe(function() return res:GetWorldAssetPackageFName():ToString() end, "?")) .. " (host " .. inst .. ")")
     end
   end
   M.adds = {}

@@ -29,6 +29,10 @@ local RULES = {
 -- from the host's camera).
 
 local players = {}          -- live player pawns, refreshed every second outside the hook
+-- v93: the hook crashed the host on the way back from a planet (it read player pawns the map change was destroying):
+-- it stays quiet from the start of a trip until the new map has its players
+local quiet_until = 0
+local function quiet(s) quiet_until = os.time() + s; players = {} end
 local class_rule = {}       -- class address -> rule or false
 M.cname = {}
 M.counts = {}
@@ -97,7 +101,7 @@ end
 
 function M.install(log)
   local ok, err = pcall(RegisterHook, "/Script/Engine.GameplayStatics:GetPlayerCharacter", function(_, wc)
-    if #players < 2 or _G.COOP_ROLE ~= "host" then return nil end
+    if #players < 2 or _G.COOP_ROLE ~= "host" or _G.P0_OFF or os.time() < quiet_until then return nil end
     local ok2, res = pcall(function()
       local obj = wc:get()
       if not obj or not obj:IsValid() then return nil end
@@ -111,10 +115,17 @@ function M.install(log)
     return nil
   end)
   log("p0: hook GetPlayerCharacter -> " .. (ok and "ok" or tostring(err)))
-  local n = 0
+  for _, f in ipairs({ "StartExpedition", "StopExpedition" }) do
+    local okh, e = pcall(RegisterHook, "/Script/Genesis.GenesisPlayerCharacter:" .. f, function() quiet(30) end)
+    log("p0: quiet on " .. f .. " -> " .. (okh and "ok" or tostring(e)))
+  end
+  local n, last_world = 0, nil
   GT_loop(1000, function()
     local t = {}
-    if _G.COOP_ROLE ~= "host" then players = t; return false end
+    if _G.COOP_ROLE ~= "host" or os.time() < quiet_until then players = t; return false end
+    local pc = FindFirstOf("PlayerController")
+    local w = pc and safe(function() return pc:GetWorld():GetFullName() end)
+    if w ~= last_world then last_world = w; quiet(10); return false end
     for _, p in ipairs(FindAllOf("Eden_PlayerCharacter_C") or {}) do
       if p:IsValid() and safe(function() return p:GetController() end) and not safe(function() return p.IsDead end, false) then t[#t + 1] = p end
     end
