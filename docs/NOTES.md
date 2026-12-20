@@ -1023,3 +1023,19 @@
   fire and smoke seen on the guest's screen with its camera shaking); the guest's health unchanged by its copies.
 - Not checked: sound heard on the guest (no audio capture), a real thrown grenade or MiniRak shot, damage over time
   explosions (poison cloud, acid).
+
+## 2026-12-20: guest frozen after the join (v99), lichens with two players
+
+- Seen while testing lichens: after the join the guest stayed in the air at its join spot (its copy on the host stuck
+  falling). On the guest: `IsMoveInputIgnored` and `IsLookInputIgnored` true, and the CharacterMovement component no
+  longer ticking. It happens about 18 s after the reveal, together with the loading screen coming back (v96): the
+  game's planet-start path ignores input; the ship path never undoes it on a client.
+- v99 (`reveal.lua`): for the first minute after the reveal, the guest's own pawn gets `ResetIgnoreInputFlags` and
+  `SetComponentTickEnabled(true)` on its movement whenever they are off. Test: log "input ignored=true movement
+  frozen=true (t+18 s) -> undone", guest on the floor, walks with the keyboard.
+- Portare lichen (teleports the player who steps on it to another grown lichen): it uses `GetEdenCharacter` and runs
+  on each side for its own player. Test (two lichens on each side, guest walks into one with the keyboard): guest
+  teleported to the other lichen on its side, the host sees it arrive there, the host is not moved. No change needed.
+- Gust lichen (alien ability recharge): `GetEdenCharacter` too, local to each player; not tested.
+- Trap (tests): `AddMovementInput` and `K2_SetActorLocation` from a hot script hardly move the guest (server
+  corrections); hold the real key in the guest window instead.

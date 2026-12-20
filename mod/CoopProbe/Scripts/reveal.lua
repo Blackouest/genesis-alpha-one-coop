@@ -1,6 +1,7 @@
 -- client: report level visibility, force levels visible, hide the loading screen (the game's own way, v94)
 local M = {}
 local function safe(f, d) local ok, v = pcall(f); if ok then return v end; return d end
+local function valid(o) return o ~= nil and safe(function() return o:IsValid() end, false) end
 local function short(o) return safe(function() return (o and o:IsValid()) and o:GetFName():ToString() or "none" end, "err") end
 
 function M.run(log)
@@ -57,6 +58,22 @@ function M.run(log)
         M.next_hide = n + 5
         log("reveal: loading screen shown again on " .. short(hud) .. " (t+" .. n .. " s) -> DisplayLoadingScreen(false) "
           .. tostring(pcall(function() hud:DisplayLoadingScreen(false) end)))
+      end
+    end
+    -- v99: the same planet path also ignores move and look input, and once the guest's movement component stopped
+    -- ticking: the guest stayed frozen in the air at its join spot (its copy on the host stuck falling). The ship
+    -- path never undoes it on a client; undo it here, for the first minute only.
+    for _, ch in ipairs(FindAllOf("Eden_PlayerCharacter_C") or {}) do
+      if valid(ch) and safe(function() return ch:IsLocallyControlled() end, false) and not safe(function() return ch.IsDead end, false) then
+        local pc = safe(function() return ch:GetController() end)
+        local cm = safe(function() return ch.CharacterMovement end)
+        local ignored = pc and (safe(function() return pc:IsMoveInputIgnored() end, false) or safe(function() return pc:IsLookInputIgnored() end, false))
+        local frozen = cm and safe(function() return cm:IsComponentTickEnabled() end, true) == false
+        if ignored or frozen then
+          if ignored then pcall(function() pc:ResetIgnoreInputFlags() end) end
+          if frozen then pcall(function() cm:SetComponentTickEnabled(true) end) end
+          log("reveal: guest input ignored=" .. tostring(ignored) .. " movement frozen=" .. tostring(frozen) .. " (t+" .. n .. " s) -> undone")
+        end
       end
     end
     if n >= 60 then M.watching = false; return true end
