@@ -103,6 +103,10 @@ Names below are the ones used so far; check they still exist before relying on t
 - v87 (tested 2026-12-19): infested shelters (egg nests, lichens, slime) started and cleared on the guest too (`infest.lua`, `shl|`).
 - v88 (tested 2026-12-19): infestations sent per guest and kept until its ship is imported (late join, saved nests); guest shots destroy nests.
 - v89 (tested 2026-12-19): the guest follows the host to a planet (`travel.lua`: host calls ClientTravel on the guest controller). 
+- v96 (tested 2026-12-20): guest no longer "lost in space" at the join (module check started once it stands in the ship); loading screen re-hidden if it comes back.
+- v95 (tested 2026-12-20): alien samples shown on the guest (`samples.lua`, `smp|`); guest right button (collector) sent as `alt|1`/`alt|0`.
+- Trap: never start `UpdateCurrentPlayerModule` on the guest before the host's ship is under it: it flags open space and the game runs LostInSpace.
+- Trap: on the host the guest's first-person camera does not follow the guest's pitch: anything aimed by the arms (collector) needs it set from the control rotation.
 - v94 (tested 2026-12-19): the guest's loading screen waits for a planet start (no game mode on a client); hidden with the game's `DisplayLoadingScreen(false)`.
 - v93 (tested 2026-12-19): guest loads new levels under the host's exact names (`CreateInstance`): planet ground and sky on the guest; p0 hook quiet during trips (it crashed the host).
 - v92 (tested 2026-12-19): host Blueprints asking for player 0 get the right player (`p0.lua`, hook on GetPlayerCharacter); aliens and egg nests seen, the rest not yet exercised.

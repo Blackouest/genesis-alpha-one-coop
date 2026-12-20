@@ -149,12 +149,51 @@ function M.apply(log, mode)
       -- (lockers, screens) does nothing. Native timers, no Lua per tick.
       if mode == "client" then
         local ksl = StaticFindObject("/Script/Engine.Default__KismetSystemLibrary")
-        for fn, every in pairs({ CheckLineOfSightForInteractions = 0.3, UpdateCurrentPlayerModule = 0.1 }) do
+        local function start(fn, every)
           local ok, err = pcall(function() ksl:K2_SetTimer(ch, fn, every, true, 0, 0) end)
           log("auto-init (client) timer " .. fn .. " -> " .. (ok and "started" or tostring(err)))
         end
+        start("CheckLineOfSightForInteractions", 0.3)
+        -- v96: UpdateCurrentPlayerModule calls PlayerEntersNoOxygenArea(true) when no module is under the player.
+        -- At the join the host's ship is not loaded yet on the guest: it was flagged in open space, then the
+        -- character's tick ran LostInSpace (drifting, spinning camera, no gravity) on the guest's screen only.
+        -- Start it once the ship is imported and shown (reveal runs 6 s after the import).
+        -- it falls into the void until the ship is there; the server then puts it back at its spot
+        local waited = 0
+        GT_loop(500, function()
+          if not safe(function() return ch:IsValid() end, false) then return true end
+          local lv = package.loaded["levels"]
+          if not (lv and lv.imported_at and os.time() >= lv.imported_at + 8) then return false end
+          waited = waited + 1
+          local z = safe(function() return ch:K2_GetActorLocation().Z end, 0)
+          if (z < -2000 or safe(function() return ch.CharacterMovement:IsFalling() end, false)) and waited < 120 then return false end
+          start("UpdateCurrentPlayerModule", 0.1)
+          M.watch_lost(log, ch)
+          return true
+        end)
       end
     end
   end
+end
+-- v96 safety net: started once the guest stood in the ship; if it still gets "lost in space" in the next minute
+-- (only on its side: the host's copy is not), undo what LostInSpace did
+function M.watch_lost(log, ch)
+  local n = 0
+  GT_loop(1000, function()
+    n = n + 1
+    if not safe(function() return ch:IsValid() end, false) then return true end
+    if safe(function() return ch.IsLostInSpace end, false) == true then -- LostInSpace removes gravity: it drifts, so no floor test here
+      local ok, err = pcall(function()
+        ch.IsLostInSpace = false
+        ch:PlayerExitsNoOxygenArea(true)
+        ch.IsInOpenSpace = false
+        ch.CharacterMovement.GravityScale = 1.5
+        ch.FirstPersonCamera.bUsePawnControlRotation = true
+        ch.CharacterMovement:SetMovementMode(1, 0)
+      end)
+      log("initfix: guest flagged lost in space while standing -> undone " .. (ok and "ok" or tostring(err)))
+    end
+    return n >= 60
+  end)
 end
 return M

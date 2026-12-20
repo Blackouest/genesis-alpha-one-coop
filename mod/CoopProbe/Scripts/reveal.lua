@@ -41,5 +41,26 @@ function M.run(log)
       log("reveal: LoadingScreen " .. short(w) .. " visibility " .. tostring(v))
     end
   end
+  -- v96: every character's BeginPlay takes that planet path on a client (the host's character too, when it reaches
+  -- the guest), so the loading screen can come back after this. Watch for a minute and hide it again.
+  if M.watching then return end
+  M.watching = true
+  local n = 0
+  M.next_hide = 0
+  GT_loop(1000, function()
+    n = n + 1
+    for _, hud in ipairs(FindAllOf("PlayerHudWidget_C") or {}) do
+      local w = hud:IsValid() and safe(function() return hud.LoadingScreen_Widget end)
+      local v = w and safe(function() return w:GetVisibility() end)
+      -- the game fades it out over ~2 s (still Visible meanwhile): one call per 5 s
+      if (v == 0 or v == 3 or v == 4) and n >= (M.next_hide or 0) then
+        M.next_hide = n + 5
+        log("reveal: loading screen shown again on " .. short(hud) .. " (t+" .. n .. " s) -> DisplayLoadingScreen(false) "
+          .. tostring(pcall(function() hud:DisplayLoadingScreen(false) end)))
+      end
+    end
+    if n >= 60 then M.watching = false; return true end
+    return false
+  end)
 end
 return M

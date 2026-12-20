@@ -945,3 +945,44 @@
 - v94 (`reveal.lua`): the guest calls its HUD's `DisplayLoadingScreen(false)`; a loading-screen widget still shown
   after that is collapsed and removed as before. Test: two of three widgets hidden by the game's call, one removed by
   the fallback; guest in game and connected.
+
+## 2026-12-20: alien samples with two players (v95)
+
+- How the game does it: a dead alien's samples (biomass, clone, weapon, ammo, ability) come from
+  `AlienCharacterCLASS.SpawnSamples` -> `AddSampleToSpawn` -> the game mode's `AddSampleToSpawn`: host only.
+  `BP_SampleCLASS` actors do not replicate (`bReplicates` false): the guest saw none (3 samples on the host, 0 on the guest).
+- The collector (`BP_Weapon_BioSucker`, inventory slot 5) is held with the right mouse button: the pressed
+  `PC_SecondaryAction` event runs `ChangeCurrentEquipment(5)` and sets `SecondaryActionIsPressed`; the character's tick
+  puts `LastSelectedSlot` back when the flag is false. While equipped it sweeps every frame (`CollectSamplesInReach`:
+  sphere 150, 600 along the collector's own rotation) and calls `BeginCollectSample` on what it hits. Firing does nothing.
+- Before v95: both input events of the right button reach our hooks together, so the host's copy of the guest
+  equipped and dropped the collector at once (`slot=5` then back to 1, `IsUsingBiomassSucker` false).
+- On the host the guest's first-person camera (which carries the arms and the collector) never follows the guest's
+  pitch: guest looking 41 degrees down, its collector at +8 on the host, sweeping over samples on the floor.
+- v95 (`samples.lua`, `actions.lua`): the host sends `smp|key|class|x|y|z` / `smp-|key` every second; the guest shows
+  display copies (no physics, no collision, so its own collector cannot take them). The guest sends its real right
+  button as `alt|1` / `alt|0`; the host equips slot 5, sets `SecondaryActionIsPressed`, and turns the guest's camera to
+  its control rotation every 50 ms while held. Guest `slot|5` and slot swaps while held are ignored.
+- v95 result (two windows, 3 samples spawned with `AddSampleToSpawn` 220 in front of the guest): the guest showed all 3;
+  1 s after `alt|1` the host's samples were collected (they fly to the collector, the guest's copies go away), `alt|0`
+  put the guest's last slot back. Seen in two runs. Biomass and samples credited to the ship not checked (test ship:
+  `BiotankSpaceTransferData` 0); the real right button was not pressed (no hold tool: `alt|` sent by a test script).
+- Test trap: a collected sample stays in `FindAllOf` (mesh hidden, moved) for a while: count by `BiomassMesh` visibility.
+
+## 2026-12-20: guest "lost in space" at the join (v96)
+
+- Owner's report: the joining player spawns in space. Guest's own pawn: `IsInOpenSpace`, `IsLostInSpace`,
+  `IsInNoOxygenArea` true, gravity 0, camera spinning, while at the right spot in the ship (the host's copy: all false).
+- Timeline (watch every 0.5 s): at the join the guest's pawn falls (no ship loaded on its side yet); 0.5 s later it is
+  flagged. `UpdateCurrentPlayerModule` (started by the mod at the join since v56) calls `PlayerEntersNoOxygenArea(true)`
+  when no module is under the player; the character's tick then runs `LostInSpace` (panic voice, HUD death, gravity 0,
+  impulse, `bUsePawnControlRotation` false). Only on the guest's screen.
+- Tried: no gravity and no walking until the ship is shown: one run good, one run the guest stuck at its spawn height
+  with the server's copy stuck falling (the teleport trap again). Not kept.
+- v96 (`initfix.lua`): the guest still falls as before (the server puts it back), but `UpdateCurrentPlayerModule` starts
+  only 8 s after the import and once the pawn stands (not falling, above -2000). Safety net for a minute after: if it
+  is still flagged lost, undo it (flags, `PlayerExitsNoOxygenArea`, gravity 1.5, camera control, walking).
+- The loading screen can come back after the reveal (every character's `BeginPlay` takes the planet path on a client):
+  `reveal.lua` watches for a minute and calls `DisplayLoadingScreen(false)` again (seen once, at t+20 s).
+- v96 result: three joins in a row with the guest standing in the ship at the same spot on both sides (42,-312,98),
+  no flag, no loading screen left; the safety net never had to act.

@@ -87,6 +87,11 @@ function M.install(log)
           if inf then ExecuteInGameThread(function() inf.on_shl(log, body) end) end
           return
         end
+        if body:sub(1, 4) == "smp|" or body:sub(1, 5) == "smp-|" then
+          local sm = package.loaded["samples"]
+          if sm then ExecuteInGameThread(function() sm.on_msg(log, body) end) end
+          return
+        end
         if body:sub(1, 5) == "adie|" then
           local al = package.loaded["aliens"]
           if al then ExecuteInGameThread(function() al.on_adie(log, body) end) end

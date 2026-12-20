@@ -46,7 +46,7 @@ Ranked by how much a co-op game meets it.
    effects may reach the host only.
 3. Airlocks: `BP_AirlockCLASS.IsPlayerInNoOxygenArea` / `IsPlayerInOpenSpaceArea`: oxygen and open space checked
    for the host only (a guest in an open airlock may not suffocate or be pulled out).
-4. Alien samples and gibs: `BP_SampleCLASS.AddBiomassAndSampleToPlayer`, `TakeAmmunitionForWeapon`: biomass,
+4. (v95: samples shown on the guest and collected with its collector; credit to the ship not checked) Alien samples and gibs: `BP_SampleCLASS.AddBiomassAndSampleToPlayer`, `TakeAmmunitionForWeapon`: biomass,
    samples and ammo picked up by the guest may go to the host.
 5. Weapons run on the host for the guest's shots: `BP_WeaponOutlawShotgun.BurstShot`, `BP_Weapon_MiniFlak.BurstShoot`,
    `BP_WeaponFlamethrower.CheckFlameTorchPath`, `BP_Weapon_BioSucker.CheckIfAlienTargetIsStillInReach`,

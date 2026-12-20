@@ -37,6 +37,8 @@ function M.on_action(log, short, name, selfp)
     -- v59: the trigger goes as fire|1 / fire|0 (firediag), not as the ambiguous input events
     local fd = package.loaded["firediag"]
     if fd and name:find("PC_Fire", 1, true) then pcall(fd.on_fire, log, name); return end
+    -- v95: right mouse (sample collector) goes as alt|1 / alt|0 from the real button, like the trigger
+    if name:find("SecondaryAction", 1, true) then pcall(M.on_alt, log, me); return end
     local ch = package.loaded["channel"]
     if ch then ch.to_host(log, "act|" .. name); M.forwarded = M.forwarded + 1 end
   end
@@ -75,6 +77,56 @@ function M.run_for_guest(log, sender_pc, name)
     .. (hits and (" | player0 redirected: " .. (hits ~= "" and hits or "none")) or ""))
 end
 
+-- v95: the sample collector (slot 5) is held with the right mouse button: the pressed event equips it and sets
+-- SecondaryActionIsPressed; the character's tick puts the last slot back once that flag is false. Both input
+-- events reach our hooks together, so the guest sends its real button state instead.
+local RMB, alt_held = nil, false
+local function rmb_down(p)
+  RMB = RMB or { KeyName = FName("RightMouseButton") }
+  local pc = safe(function() return p:GetController() end)
+  return pc and safe(function() return pc:IsInputKeyDown(RMB) end, false) or false
+end
+
+function M.on_alt(log, p)
+  if alt_held or not rmb_down(p) then return end
+  if safe(function() return p.IsMenuModeActive end) == true then return end -- terminal / PDA clicks stay local
+  local ch = package.loaded["channel"]
+  alt_held = true
+  ch.to_host(log, "alt|1")
+  GT_loop(50, function()
+    if rmb_down(p) then return false end
+    alt_held = false
+    ch.to_host(log, "alt|0")
+    return true
+  end)
+end
+
+local alt_on = {} -- host: guest controllers holding the collector
+local function alt_for_guest(log, sender_pc, body)
+  local pawn = safe(function() return sender_pc.Pawn end)
+  if not (pawn and safe(function() return pawn:IsValid() end, false)) then return end
+  local who = sender_pc:GetFName():ToString()
+  local down = body == "alt|1"
+  alt_on[who] = down or nil
+  local ok, err = pcall(function()
+    if down then pawn:ChangeCurrentEquipment(5, false, false, false) end
+    pawn.SecondaryActionIsPressed = down
+  end)
+  log("alt: guest collector " .. (down and "held" or "released") .. " -> " .. (ok and "ok" or tostring(err)))
+  -- the collector sweeps along its own rotation, and on the host the guest's first-person camera (which carries the
+  -- arms and the collector) never follows the guest's head pitch: turn it to the guest's view while held
+  if down then
+    GT_loop(50, function()
+      if not alt_on[who] then return true end
+      local ok2 = pcall(function()
+        local cr = sender_pc:GetControlRotation()
+        pawn.FirstPersonCamera:K2_SetWorldRotation({ Pitch = cr.Pitch, Yaw = cr.Yaw, Roll = 0 }, false, {}, true)
+      end)
+      return not ok2
+    end)
+  end
+end
+
 -- v60: guest -> host inventory slot (0 none, 1-2 weapons, 3 turret, 4 barrier, 5-6 tools)
 local last_slot
 local function slot_tick(log, ch)
@@ -95,6 +147,8 @@ local function slot_for_guest(log, sender_pc, body)
   local n = tonumber(body:match("^slot|(%d+)$") or "")
   local pawn = safe(function() return sender_pc.Pawn end)
   if not n or not (pawn and safe(function() return pawn:IsValid() end, false)) then return end
+  -- v95: slot 5 is the collector, driven by alt|; the guest's own slot swaps while holding it are ignored
+  if n == 5 or alt_on[sender_pc:GetFName():ToString()] then return end
   -- v64: the PDA (slot 6) is the guest's own UI; on the host its widget is built for player 0 and writes
   -- its hints into the host's HUD. Its world effects (paint) are server calls of the pawn already.
   if n == 6 then n = 0 end
@@ -106,6 +160,7 @@ end
 function M.install_slot(log)
   local ch = package.loaded["channel"]
   ch.handlers["slot"] = function(lg, sender, body) ExecuteInGameThread(function() slot_for_guest(lg, sender, body) end) end
+  ch.handlers["alt"] = function(lg, sender, body) ExecuteInGameThread(function() alt_for_guest(lg, sender, body) end) end
   GT_loop(100, function() if _G.COOP_ROLE == "client" then pcall(slot_tick, log, ch) end; return false end)
 end
 

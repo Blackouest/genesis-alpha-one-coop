@@ -19,6 +19,7 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [x] Ship parts missing on the guest (v74 workstation screens, v75 production state and greenhouse plants)
 - [x] Third-person body for remote players (v82: crew body and animation fed by the mod; weapon still at the first-person hand, same body for everyone)
 - [x] Crew looks on the guest (v83: body, suit, head, helmet sent by the host, `crw|`)
+- [x] Joining player "lost in space" on its own screen (v96: module check started once it stands in the ship)
 - [x] Guest start position differs between host and guest: not reproduced in a fresh run (same spot on both sides; the gap came from test teleports)
 - [x] Find what the guest's loading screen waits for (`LoadingScreen_Widget_C`), to replace the workaround (v94: it waits for a planet start; hidden with the game's own `DisplayLoadingScreen(false)`)
 - [x] Find why the host's screen goes black when the guest joins (HUD FadeOutBorder left opaque)
@@ -31,7 +32,7 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 
 ## Phase 5: build
 - [x] Ship layout sync on join (v54) and when modules are built (v66: tested); removal coded, not tested
-- [ ] Crew, clones, enemies and infestations (check what the Blueprints already replicate). Done: crew looks (v83), aliens replicated, aliens target the nearest player (v85), guest shots kill aliens, aliens hurt and kill the guest, alien deaths shown on the guest (v86), infestations (egg nests, lichens, slime) shown on the guest (v87), guest shots destroy a nest and its eggs hatch on both sides, saved nests reach a guest that joins later (v88)
+- [ ] Crew, clones, enemies and infestations (check what the Blueprints already replicate). Done: alien samples shown on the guest and collected with its right-button collector (v95), crew looks (v83), aliens replicated, aliens target the nearest player (v85), guest shots kill aliens, aliens hurt and kill the guest, alien deaths shown on the guest (v86), infestations (egg nests, lichens, slime) shown on the guest (v87), guest shots destroy a nest and its eggs hatch on both sides, saved nests reach a guest that joins later (v88)
 - [ ] Interactions: workstations (v74-v76: screens, state, guest working at one), tractor beam (v77, needs the same galaxy), doors, building UI
 - [x] Galaxy on the guest: suns, planets, hazards, merchants, rogues, transmissions, explored field and ship position copied (v78-v79); galaxy map screen not checked on the guest
 - [ ] Planet expeditions and level travel with two players. v89: the guest follows the host to the planet map (host sends ClientTravel), gets a character, moves, both see each other. v90: way back works (two trips in a row, guest keeps the host's ship). v93: planet ground and sky loaded on the guest under the host's names. Left: real launch from the hangar not tried, owner's choice (2026-12-19): one player on the planet while the other stays aboard; planned as the planet loaded far away inside the ship map (prototype works, see NOTES) (test used SetupExpedition + StartExpedition)
