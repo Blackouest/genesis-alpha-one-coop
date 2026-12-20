@@ -119,7 +119,8 @@ function M.start_client(log, levels, reveal)
         end
       elseif phase == "reveal" then
         wait = wait + 2
-        if wait >= 6 then
+        -- v100: the import runs one piece per 100 ms; reveal only once it is over
+        if wait >= 6 and levels.imported_at then
           log("trace: reveal"); reveal.run(log)
           local init = package.loaded["initfix"]
           log("trace: initfix"); if init then init.apply(log, "client") end

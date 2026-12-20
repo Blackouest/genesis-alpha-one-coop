@@ -103,6 +103,8 @@ Names below are the ones used so far; check they still exist before relying on t
 - v87 (tested 2026-12-19): infested shelters (egg nests, lichens, slime) started and cleared on the guest too (`infest.lua`, `shl|`).
 - v88 (tested 2026-12-19): infestations sent per guest and kept until its ship is imported (late join, saved nests); guest shots destroy nests.
 - v89 (tested 2026-12-19): the guest follows the host to a planet (`travel.lua`: host calls ClientTravel on the guest controller). 
+- v100 (tested 2026-12-20): guest joins a host whose ship differs from its own save (level counter aligned with hidden throwaway levels, `levels.lua`).
+- Trap: the server drops a client that SHOWS a level the host does not have (even far away); a loaded but hidden level is never reported.
 - v99 (tested 2026-12-20): guest no longer frozen in the air after the join (input and movement turned back on for a minute, `reveal.lua`); Portare lichens teleport each player on its side.
 - Trap (tests): to move the guest, hold the real key in its window; hot-script moves get corrected by the server.
 - v98 (tested 2026-12-20): explosions seen on the guest (`expl.lua`, `expl|`), copies with no damage; damage stays on the host.

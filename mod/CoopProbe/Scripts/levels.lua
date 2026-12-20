@@ -32,39 +32,10 @@ local function world_of_local_pc()
   if first then return first, first:GetWorld() end
 end
 
-local function instance_number(sl)
-  local a = safe(function() return sl.WorldAsset:ToString() end, "") or ""
-  local p = safe(function() return sl.PackageNameToLoad:ToString() end, "") or ""
-  return tonumber(a:match("_LevelInstance_(%d+)") or p:match("_LevelInstance_(%d+)") or ""), a
-end
-
 local function drop(sl)
   pcall(function() sl:SetShouldBeLoaded(false) end)
   pcall(function() sl:SetShouldBeVisible(false) end)
   pcall(function() sl:SetIsRequestingUnloadAndRemoval(true) end)
-end
-
--- Level instance names come from a per-process counter (no name override in 4.23). Make the guest's
--- next number equal the host's first one by loading and dropping throwaway instances far away.
-local function align_counter(log, pc, cdo, pkg, want)
-  local far = { X = 0, Y = 0, Z = -500000 }
-  local rot = { Pitch = 0, Yaw = 0, Roll = 0 }
-  local probe = safe(function() return cdo:LoadLevelInstance(pc, pkg, far, rot, {}) end)
-  local k, raw = probe and instance_number(probe)
-  if not k then log("align: could not read the guest's instance number (" .. tostring(raw) .. "), loading as is"); if probe then drop(probe) end; return true end
-  drop(probe)
-  if k + 1 == want then log("align: guest counter already matches the host (" .. want .. ")"); return true end
-  if k + 1 > want then
-    log("align: guest counter (" .. (k + 1) .. ") is past the host's (" .. want .. "): restart the guest's game, go to the main menu and press F8 there")
-    return false
-  end
-  local extra = want - k - 1
-  for _ = 1, extra do
-    local d = safe(function() return cdo:LoadLevelInstance(pc, pkg, far, rot, {}) end)
-    if d then drop(d) end
-  end
-  log("align: skipped " .. extra .. " instance numbers, guest now continues at " .. want)
-  return true
 end
 
 -- one streaming level -> "name|x|y|z|pitch|yaw|roll|instance", its position key, and the log fields
@@ -112,6 +83,7 @@ end
 -- longer needs the host's levels.txt (different PCs). The file stays as a fallback on one PC.
 M.recv, M.recv_n, M.recv_count = {}, nil, 0
 M.adds, M.dels = {}, {}
+M.throwaway = {}  -- v100: full names of the import's throwaway levels, never to be shown (reveal.lua)
 function M.on_line(log, body)
   local add = body:match("^lvl%+|(.*)$")
   -- v89: orders wait while the guest changes map; a newer order for the same spot replaces an older one (a
@@ -270,38 +242,63 @@ function M.import(log)
     f:close()
     log("import: nothing received from the host, using " .. FILE .. " (same PC only)")
   end
+  -- v100: the guest's level counter must reach the host's first instance number before the pieces load: the
+  -- server drops a client whose level names differ from the host's. The old alignment never ran ("a and f()" kept
+  -- one capture); it only worked while host and guest loaded the same save. Throwaway copies of a small piece, far
+  -- below the ship and never shown, push the counter; they are dropped once the ship is in (a load and drop in one
+  -- frame crashed the guest).
+  local first = lines[1] or ""
+  local want = tonumber(first:match("_LevelInstance_(%d+)$") or "")
   local cdo = StaticFindObject("/Script/Engine.Default__LevelStreamingDynamic")
-  local first = lines[1]
-  local fpkg, finst = first and first:match("^([^|]+)|.*|([^|]*)$")
-  local want = finst and tonumber(finst:match("_LevelInstance_(%d+)$") or "")
-  if want and fpkg then
-    if not align_counter(log, pc, cdo, fpkg, want) then M.failed = true; return end
+  local THROW = "/Game/Maps/Structure/hm_Divider_Glass"
+  local function number_of(sl)
+    local nm = safe(function() return sl:GetWorldAssetPackageFName():ToString() end, "") or ""
+    return tonumber(nm:match("_LevelInstance_(%d+)$") or "")
   end
-  local n, okn, same = 0, 0, 0
-  for _, line in ipairs(lines) do
+  local throw, aligned = {}, (want == nil)
+  M.imported_at = nil
+  local n, okn, same, i = 0, 0, 0, 0
+  GT_loop(100, function()
+    if not aligned then
+      local t = safe(function() return cdo:LoadLevelInstance(pc, THROW, { X = 0, Y = 0, Z = -500000 }, { Pitch = 0, Yaw = 0, Roll = 0 }, {}) end)
+      local k = t and number_of(t)
+      -- never shown: a client that shows a level the host does not have is dropped by the server (visibility report)
+      if t then
+        pcall(function() t:SetShouldBeVisible(false) end); throw[#throw + 1] = t
+        M.throwaway[safe(function() return t:GetFullName() end, "?")] = true
+      end
+      if not k then log("import: guest level counter unreadable, loading as is"); aligned = true
+      -- shortcut: a guest counter already past the host's cannot go back (names will differ), when seen: load_named per piece
+      elseif k + 1 >= want then
+        aligned = true
+        log("import: guest level counter at " .. (k + 1) .. " for the host's " .. want .. " (" .. #throw .. " throwaway levels)")
+      end
+      if #throw > 300 then log("import: guest level counter would not reach the host's"); aligned = true end
+      return false
+    end
+    i = i + 1
+    local line = lines[i]
+    if not line then
+      for _, t in ipairs(throw) do drop(t) end
+      GT_loop(2000, function() local ok, err = pcall(M.guest_apply, log); if not ok then log("levels: apply error " .. tostring(err)) end; return false end)
+      M.imported_at = os.time()
+      -- v100: no listing any more: it always listed 0 on the guest, and with renamed copies it hung the guest
+      log(string.format("import: %d/%d level instances requested, %d with the host's name", okn, n, same))
+      return true
+    end
     local name, x, y, z, p, yw, r, inst = line:match("^([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]+)|([^|]*)$")
     if name then
       n = n + 1
-      local ok, res = pcall(function()
-        return cdo:LoadLevelInstance(pc, name,
-          { X = tonumber(x), Y = tonumber(y), Z = tonumber(z) },
-          { Pitch = tonumber(p), Yaw = tonumber(yw), Roll = tonumber(r) }, {})
-      end)
+      local ok, res = pcall(function() return cdo:LoadLevelInstance(pc, name, { X = tonumber(x), Y = tonumber(y), Z = tonumber(z) },
+        { Pitch = tonumber(p), Yaw = tonumber(yw), Roll = tonumber(r) }, {}) end)
       local good = ok and res and safe(function() return res:IsValid() end, false)
       if good then okn = okn + 1 end
-      local mine = good and select(2, instance_number(res)) or ""
-      if inst ~= "" and mine:find(inst, 1, true) then same = same + 1 end
-      log(string.format("  load %s host=%s guest=%s -> %s", name, inst, mine:match("[^/.]+$") or mine, ok and (good and "ok" or "nil") or ("error: " .. tostring(res))))
+      local mine = good and safe(function() return res:GetWorldAssetPackageFName():ToString() end, "") or ""
+      mine = mine:match("[^/]+$") or ""
+      if inst ~= "" and mine:lower() == inst:lower() then same = same + 1 end
+      log(string.format("  load %s host=%s guest=%s -> %s", name, inst, mine, ok and (good and "ok" or "nil") or ("error: " .. tostring(res))))
     end
-  end
-  GT_loop(2000, function() local ok, err = pcall(M.guest_apply, log); if not ok then log("levels: apply error " .. tostring(err)) end; return false end)
-  M.imported_at = os.time()
-  log(string.format("import: %d/%d level instances requested, %d with the host's name; listing every 1 s for 6 s", okn, n, same))
-  local ticks = 0
-  GT_loop(1000, function()
-    ticks = ticks + 1
-    ExecuteInGameThread(function() log("list t+" .. ticks .. "s"); M.export(log, true) end)
-    return ticks >= 6
+    return false
   end)
 end
 return M

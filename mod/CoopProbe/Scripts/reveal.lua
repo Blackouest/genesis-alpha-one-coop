@@ -22,8 +22,15 @@ function M.run(log)
     if i <= 3 or visible ~= true then
       log(string.format("  [%d] loaded=%s visible=%s shouldBeLoaded=%s", i, tostring(loaded), tostring(visible), tostring(should)))
     end
-    safe(function() sl:SetShouldBeLoaded(true) end)
-    safe(function() sl:SetShouldBeVisible(true) end)
+    -- v100: never show the import's throwaway levels:
+    -- the server drops a client that shows a level the host does not have
+    local lv = package.loaded["levels"]
+    if lv and lv.throwaway[safe(function() return sl:GetFullName() end, "?")] then
+      log("  [" .. i .. "] throwaway, left hidden")
+    else
+      safe(function() sl:SetShouldBeLoaded(true) end)
+      safe(function() sl:SetShouldBeVisible(true) end)
+    end
   end)
   log(string.format("reveal: %d/%d levels visible before forcing", vis, total))
   -- v94: why the loading screen stays up on the guest: the character's BeginPlay asks GetCurrentGameMode whether

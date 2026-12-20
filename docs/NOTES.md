@@ -1039,3 +1039,24 @@
 - Gust lichen (alien ability recharge): `GetEdenCharacter` too, local to each player; not tested.
 - Trap (tests): `AddMovementInput` and `K2_SetActorLocation` from a hot script hardly move the guest (server
   corrections); hold the real key in the guest window instead.
+
+## 2026-12-20: joining a host whose ship differs from the guest's save (v100)
+
+- Owner's new save with a hangar (46 ship pieces; backup in `<test copy>\_backup_saves_hangar_20261220`). The guest
+  was dropped back to the main menu ~1 s after loading the host's ship, then crashed (the guest flow kept going on the
+  menu world). Every earlier test used host and guest copies of the same save.
+- Cause: the server drops a client that shows a level the host does not have. Level instance names come from a
+  per-process counter; the guest's own save had left it at 32, the host's ship starts at 47. The counter alignment
+  meant for this (v39) never ran: `first and first:match(...)` keeps only the first capture, so the wanted number was
+  always nil; and its reading of the number (`WorldAsset`) returns nothing (`GetWorldAssetPackageFName` works).
+  Loading one level the host lacks, even far away, was enough to get dropped.
+- Tried and dropped: the v93 exact-name load (`CreateInstance`) for the whole ship: 46 loads and drops in one frame
+  crashed the guest; spread out, the throwaway sources still got the guest dropped.
+- v100 (`levels.lua`, `auto.lua`, `reveal.lua`): the guest loads throwaway copies of a small piece far below the ship,
+  hidden at once (a level never shown is never reported to the server), one per 100 ms, until its counter reaches
+  the host's first number; then the host's pieces load one per 100 ms under the same names; the throwaways are dropped
+  at the end. The reveal waits for the import and never shows the throwaways. The debug listing after the import is
+  gone (it hung the guest).
+- Result: 15 throwaways, 46/46 pieces with the host's names, guest stays in the ship, hangar terminal and screen there.
+- Limit: a guest counter already past the host's first number (guest's save bigger than the host's ship) is not
+  handled yet: the names would differ.
