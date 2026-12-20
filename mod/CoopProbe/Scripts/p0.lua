@@ -101,6 +101,13 @@ end
 
 function M.install(log)
   local ok, err = pcall(RegisterHook, "/Script/Engine.GameplayStatics:GetPlayerCharacter", function(_, wc)
+    -- v101 (away.lua): a shuttle leaving in "one on the planet" mode gets no player 0, so its own
+    -- StartExpedition / StopExpedition (whole-server travel) is called on None and skipped
+    local blk = _G.AWAY_BLOCK
+    if blk and next(blk) then
+      local okb, o = pcall(function() local o = wc:get(); local u = blk[o:GetAddress()]; if u and os.time() < u then return o end end)
+      if okb and o then return o end
+    end
     if #players < 2 or _G.P0_OFF or os.time() < quiet_until then return nil end
     local ok2, res = pcall(function()
       local obj = wc:get()

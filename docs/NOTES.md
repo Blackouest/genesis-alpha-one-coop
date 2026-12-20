@@ -1075,3 +1075,37 @@
   "Retour au vaisseau-mère" terminal (`BP_HarvesterTerminal_C`, "Lancer le récolteur", 7 s countdown): both back in
   the ship in ~2 s, 46 ship pieces rebuilt, no drop, no crash. Note: this save has aliens near the hangar, they killed
   the host once (promoted to a crew member as usual).
+
+## 2026-12-20: one player on the planet, the other aboard (v101, away.lua)
+
+- With a guest connected, the host's shuttle trip no longer moves the whole server: `away.lua` (host) skips the game's
+  `StartExpedition` / `StopExpedition` and loads the planet far away in the ship map instead (prototype of 2026-12-19).
+- Skipping the trip calls: `BP_Harvester` asks for player 0 (`GetEdenCharacter` -> `GetPlayerCharacter(self, 0)`)
+  to call them. `p0.lua` now answers with the shuttle itself while `_G.AWAY_BLOCK[shuttle]` runs: the cast to
+  `Eden_PlayerCharacter_C` fails, the calls land on None and are skipped.
+  - Way down: armed by a hook on `TakeDefensesAndKillAliensInsideHarvester` (it runs just before those calls).
+  - Way back: the landed shuttle's terminal calls `HarvesterLaunchActivatedOnPlanet` on the first `BP_Harvester`
+    found; 14 s later the shuttle asks for player 0 (before `TakeDefenses`), `StopExpedition` 2 s after. Armed by
+    a hook on `HarvesterLaunchActivatedOnPlanet`, every shuttle blocked 25 s, host brought back after 13 s.
+- Which planet: the game sets `GameInstance.ExpeditionPlanet` (SunX, SunY, Planet) at launch. The galaxy planet's
+  `PlanetMapId`, `ZoneId`, `SunMapId` are big random numbers taken modulo the sizes of the expedition game mode's
+  `Planets` table (`PlanetMapName`, `LandingZones[].Location`, `SunMaps`). Checked against the real trip of the
+  same day: Taikonu 4022 % 6 -> `PLANET_Dessert`, 26657 % 3 -> third zone (112037,94526,-10046), pink sky. Ground
+  and sky are placed at minus the landing zone, `ExpeditionMain` at the base (600000,0,0).
+- The planet's actors ask `GetCurrentGameMode` at BeginPlay and took the ship branch: the landed shuttle's
+  terminal registered as a ship terminal without a module (no power, dark screen, no "[E]"). While a trip is on, a
+  hook answers "not on the ship" for anything far away and for the `HarvesterTerminal_C` widget: the terminal
+  shows "Retour au vaisseau-mère" and its launch button, as on the real planet.
+- Coming back from the terminal, the view stayed on the dropped terminal's camera (grey noise): `M.up` first calls
+  the game's `MoveAwayFromCurrentInteraction(true, false)`, waits 1.5 s, then moves the host.
+- Test (two windows, hangar save, Taikonu): planet loaded in ~1 s, host in the landed shuttle, desert ground and
+  pink sky seen outside; guest still in the ship, connected, planet levels loaded on its side under the host's
+  names. Way back through the shuttle terminal: host in the ship's shuttle, normal view, walks; planet levels dropped
+  on both sides; no travel, no crash.
+- Traps met: nested `ForEach` (galaxy SunSystems > Planets) crashed the host inside UE4SS; indexing the game mode's
+  `Planets` array returned garbage (read it with `ForEach`); `os.clock()` is CPU time, use `os.time()`;
+  `PrepareHarvesterLaunch(i)` is what the terminal does (the hangar tick then starts the countdown when manned).
+- This hangar save destroys some ship pieces on its own ~2-4 min after loading (deposit module, corridors swapped for
+  construction airlocks; `LastModuleDestructionTime` set), with or without a trip: the game's event, not the mod.
+- Not done yet: the guest going down (the host never teleports the guest: needs the guest to move itself on a
+  channel order); crew, resources, aliens and cargo of the expedition game mode; the ship shuttle's cargo on return.

@@ -1,0 +1,226 @@
+-- away.lua (v101, host): one player goes down to the planet while the other stays aboard.
+-- A server has one world, so the game's own trip (StartExpedition: the whole server travels to ExpeditionMain)
+-- cannot leave anyone aboard. With a guest connected, the shuttle's two trip calls are skipped instead:
+-- BP_Harvester calls TakeDefensesAndKillAliensInsideHarvester just before it asks for player 0 to call
+-- StartExpedition / StopExpedition; from that moment p0.lua hands that shuttle no player 0 for 8 s
+-- (_G.AWAY_BLOCK), so both calls land on None and are skipped. Then:
+--   way down: ExpeditionMain, the planet ground and its sky are loaded far away in the ship map (the planet the game
+--     chose: GameInstance.ExpeditionPlanet -> galaxy planet -> PlanetMapId / ZoneId / SunMapId -> the expedition game
+--     mode's Planets table, ground and sky placed at minus the landing zone, as the real trip does), the host is put
+--     in the landed shuttle; levels.lua sends the new levels to the guest by itself.
+--   way back: the landed shuttle's own launch terminal; the host is put back in the ship's shuttle, which is reset,
+--     and the planet levels are dropped.
+-- Not done here (the expedition game mode does not run in the ship map): crew on the planet, resources, aliens
+-- spawned by the game mode, cargo. shortcut: host only, the guest cannot go down yet (the host never teleports the
+-- guest); next step, the guest teleporting itself on a channel order.
+local M = {}
+local function safe(f, d) local ok, v = pcall(f); if ok then return v end; return d end
+local function valid(o) return o ~= nil and safe(function() return o:IsValid() end, false) end
+
+local HOOK = "/Game/EdenAlpha1/Blueprints/Player/BP_Harvester.BP_Harvester_C:TakeDefensesAndKillAliensInsideHarvester"
+local GM_CDO = "/Game/EdenAlpha1/PlantExpeditions/PlantExpeditionGameMode.Default__PlantExpeditionGameMode_C"
+local BASE = { X = 600000, Y = 0, Z = 0 }           -- prototype spot: nothing of the ship is out there
+local PLAYER_START = { X = 21, Y = -90, Z = 245 }    -- the landed shuttle's NetworkPlayerStart, from BASE
+local SHIP_SHUTTLE = { X = -13150, Y = -1150, Z = 160 } -- inside the ship's shuttle (hangar save)
+M.state = nil       -- nil, "loading", "down"
+M.levels = {}
+
+local function me()
+  for _, x in ipairs(FindAllOf("Eden_PlayerCharacter_C") or {}) do
+    if valid(x) and safe(function() return x:IsLocallyControlled() end, false) then return x end
+  end
+end
+local function guest_here()
+  local n = 0
+  for _, pc in ipairs(FindAllOf("PlayerController") or {}) do if valid(pc) then n = n + 1 end end
+  return n >= 2
+end
+-- a property read, not K2_GetActorLocation: UFunction calls inside a hook return nothing
+local function far(actor) return safe(function() return actor.RootComponent.RelativeLocation.X > BASE.X / 2 end, false) end
+local function ship_shuttle()
+  for _, h in ipairs(FindAllOf("BP_Harvester_C") or {}) do if valid(h) and not far(h) then return h end end
+end
+
+-- the planet the game set up for this trip -> ground map, landing zone, sky map.
+-- The galaxy's PlanetMapId / ZoneId / SunMapId are big random numbers: the game takes them modulo the table sizes
+-- (checked against a real trip: Taikonu 4022 % 6 -> PLANET_Dessert, 26657 % 3 -> its third zone, as loaded).
+-- UE struct arrays are read with ForEach: indexing the game mode's Planets array returned garbage.
+local sets
+local function planet_sets()
+  if sets then return sets end
+  local t = {}
+  StaticFindObject(GM_CDO).Planets:ForEach(function(_, e)
+    local z = e:get()
+    local it = { map = z.PlanetMapName:ToString(), zones = {}, suns = {} }
+    z.LandingZones:ForEach(function(_, x) local l = x:get().Location; it.zones[#it.zones + 1] = { X = l.X, Y = l.Y, Z = l.Z } end)
+    z.SunMaps:ForEach(function(_, x) it.suns[#it.suns + 1] = x:get():ToString() end)
+    t[#t + 1] = it
+  end)
+  sets = t
+  return t
+end
+
+function M.planet_maps(log)
+  local gi = FindFirstOf("Genesis_GameInstance_C")
+  local ep = gi.ExpeditionPlanet
+  local sx, sy, pi = ep.SunX, ep.SunY, ep.Planet
+  local name, mid, zid, sid
+  gi.Galaxy.SunSystems:ForEach(function(_, e)
+    local s = e:get()
+    if not name and s.PosX == sx and s.PosY == sy then
+      -- by index: a ForEach nested in the SunSystems ForEach crashed the host inside UE4SS
+      local p = s.Planets[pi + 1]
+      name, mid, zid, sid = p.PlanetName:ToString(), p.PlanetMapId, p.ZoneId, p.SunMapId
+    end
+  end)
+  local all = planet_sets()
+  if not name or mid < 0 or #all == 0 then log("away: planet " .. sx .. "," .. sy .. "," .. pi .. " not found"); return nil end
+  local set = all[mid % #all + 1]
+  local zi, si = zid % #set.zones + 1, sid % #set.suns + 1
+  local z, ground, sky = set.zones[zi], set.map, set.suns[si]
+  log(string.format("away: planet %s (%d,%d,%d): %s zone %d (%.0f,%.0f,%.0f), sky %s", name, sx, sy, pi, ground, zi, z.X, z.Y, z.Z, sky))
+  return ground, { X = BASE.X - z.X, Y = BASE.Y - z.Y, Z = BASE.Z - z.Z }, sky
+end
+
+local function drop_all(log)
+  for _, sl in ipairs(M.levels) do
+    pcall(function() sl:SetShouldBeLoaded(false) end)
+    pcall(function() sl:SetShouldBeVisible(false) end)
+    pcall(function() sl:SetIsRequestingUnloadAndRemoval(true) end)
+  end
+  if #M.levels > 0 then log("away: " .. #M.levels .. " planet levels dropped") end
+  M.levels = {}
+end
+
+local function reset_ship_shuttle(log)
+  local h = ship_shuttle()
+  if not h then return end
+  pcall(function() h.ExpeditionState = 0 end)
+  pcall(function() h.CurrentHarvesterStatus = 4 end)  -- the hangar's tick: destination cleared, then 0 or unloading
+  pcall(function() h:ResetHarvester() end)
+  pcall(function() h:OpenHarvesterHatchInstant() end)
+  pcall(function() h:UnblockDoor() end)
+  log("away: ship shuttle reset -> status " .. tostring(safe(function() return h.CurrentHarvesterStatus end)))
+end
+
+function M.down(log)
+  if M.state then return end
+  local p = me()
+  if not p then return end
+  local okp, ground, at, sky = pcall(M.planet_maps, log)
+  if not okp then log("away: planet not read: " .. tostring(ground)); return end
+  if not ground then return end
+  M.state = "loading"
+  local pc = p:GetController()
+  local lsd = StaticFindObject("/Script/Engine.Default__LevelStreamingDynamic")
+  local rot = { Pitch = 0, Yaw = 0, Roll = 0 }
+  for _, it in ipairs({ { "/Game/Maps/Expeditions/ExpeditionMain", BASE }, { ground, at }, { sky, at } }) do
+    local sl = safe(function() return lsd:LoadLevelInstance(pc, it[1], it[2], rot, {}) end)
+    if sl then M.levels[#M.levels + 1] = sl end
+    log("away: loading " .. it[1] .. " -> " .. tostring(sl ~= nil))
+  end
+  local t = 0
+  GT_loop(1000, function()
+    t = t + 1
+    local loaded = 0
+    for _, sl in ipairs(M.levels) do if safe(function() return sl:GetLoadedLevel():IsValid() end, false) then loaded = loaded + 1 end end
+    local landed
+    for _, h in ipairs(FindAllOf("BP_Harvester_C") or {}) do if valid(h) and far(h) then landed = h end end
+    if loaded == #M.levels and landed then
+      -- one more second for the ground's collision
+      GT_delay(1500, function()
+        local q = me()
+        if q then q:K2_SetActorLocation({ X = BASE.X + PLAYER_START.X, Y = BASE.Y + PLAYER_START.Y, Z = BASE.Z + PLAYER_START.Z }, false, {}, true) end
+        M.state = "down"
+        log("away: host in the landed shuttle after " .. t .. " s; the guest stays aboard")
+        return true
+      end)
+      return true
+    end
+    if t >= 90 then
+      log("away: planet not loaded after 90 s (" .. loaded .. "/" .. #M.levels .. ") -> trip cancelled")
+      drop_all(log); reset_ship_shuttle(log); M.state = nil
+      return true
+    end
+    return false
+  end)
+end
+
+function M.up(log)
+  if M.state ~= "down" then return end
+  M.state = "loading"
+  local q = me()
+  -- out of the landed shuttle's terminal first (the game's own exit): the view stayed on that terminal's camera
+  -- once its level was dropped
+  if q then pcall(function() q:MoveAwayFromCurrentInteraction(true, false) end) end
+  GT_delay(1500, function()
+    local p = me()
+    if p then
+      p:K2_SetActorLocation(SHIP_SHUTTLE, false, {}, true)
+      pcall(function() p:GetController():SetViewTargetWithBlend(p, 0, 0, 0, false) end)
+    end
+    reset_ship_shuttle(log)
+    log("away: host back in the ship's shuttle")
+    GT_delay(3000, function() drop_all(log); M.state = nil; return true end)
+    return true
+  end)
+end
+
+local PLANET_LAUNCH = "/Game/EdenAlpha1/Blueprints/Player/BP_Harvester.BP_Harvester_C:HarvesterLaunchActivatedOnPlanet"
+local GAME_MODE = "/Game/EdenAlpha1/Blueprints/Library/PlayerLibrary.PlayerLibrary_C:GetCurrentGameMode"
+
+local function block_all(s)
+  for _, h in ipairs(FindAllOf("BP_Harvester_C") or {}) do
+    pcall(function() _G.AWAY_BLOCK[h:GetAddress()] = os.time() + s end)
+  end
+end
+
+local terminal_class = {}  -- class address -> is the shuttle's terminal widget
+
+function M.install(log)
+  _G.AWAY_BLOCK = _G.AWAY_BLOCK or {}
+  -- host only (the role is known once in game); the shuttle's class is loaded with the ship map only
+  GT_loop(3000, function()
+    if _G.COOP_ROLE == "client" then return true end
+    if _G.COOP_ROLE ~= "host" or not StaticFindObject(HOOK) then return false end
+    -- way down: TakeDefensesAndKillAliensInsideHarvester runs just before the shuttle asks for player 0
+    local ok, err = pcall(RegisterHook, HOOK, function(ctx)
+      if M.state or not guest_here() then return end
+      local h = ctx:get()
+      if far(h) then return end
+      _G.AWAY_BLOCK[h:GetAddress()] = os.time() + 8
+      log("away: shuttle leaving the ship -> the game's trip skipped")
+      GT_delay(1500, function() M.down(log); return true end)
+    end)
+    log("away: hook on the shuttle launch -> " .. (ok and "ok" or tostring(err)))
+    -- way back: the landed shuttle's terminal calls HarvesterLaunchActivatedOnPlanet on the first BP_Harvester
+    -- found (in the ship map that can be the ship's own); 14 s later that shuttle asks for player 0, then calls
+    -- StopExpedition 2 s after. Every shuttle gets no player 0 for 25 s and the host is brought back by hand.
+    ok, err = pcall(RegisterHook, PLANET_LAUNCH, function()
+      if M.state ~= "down" then return end
+      block_all(25)
+      log("away: landed shuttle launched -> the game's way back skipped")
+      GT_delay(13000, function() M.up(log); return true end)
+    end)
+    log("away: hook on the planet launch -> " .. (ok and "ok" or tostring(err)))
+    -- the planet's actors ask GetCurrentGameMode at BeginPlay and take the ship branch in the ship map (the
+    -- landed shuttle's terminal registered as a ship terminal with no module: no power, no screen). While a trip is
+    -- on, anything far away, and the shuttle terminal widget (it sets up its screen and launch button only off the
+    -- ship; the ship shuttle's widget too, that shuttle is away), hears "not on the ship"
+    ok, err = pcall(RegisterHook, GAME_MODE, function(_, wc, onship)
+      if not M.state then return end
+      pcall(function()
+        local obj = wc:get()
+        local cls = obj:GetClass()
+        local key = cls:GetAddress()
+        local t = terminal_class[key]
+        if t == nil then t = cls:GetFName():ToString() == "HarvesterTerminal_C"; terminal_class[key] = t end
+        if t or far(obj) then onship:set(false) end
+      end)
+    end)
+    log("away: hook on GetCurrentGameMode -> " .. (ok and "ok" or tostring(err)))
+    return true
+  end)
+end
+
+return M
