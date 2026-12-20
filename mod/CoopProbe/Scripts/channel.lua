@@ -97,6 +97,11 @@ function M.install(log)
           if ex then ExecuteInGameThread(function() ex.on_msg(log, body) end) end
           return
         end
+        if body:sub(1, 5) == "away|" then
+          local aw = package.loaded["away"]
+          if aw then ExecuteInGameThread(function() aw.on_msg(log, body) end) end
+          return
+        end
         if body:sub(1, 5) == "adie|" then
           local al = package.loaded["aliens"]
           if al then ExecuteInGameThread(function() al.on_adie(log, body) end) end

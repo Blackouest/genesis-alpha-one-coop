@@ -1107,5 +1107,35 @@
   `PrepareHarvesterLaunch(i)` is what the terminal does (the hangar tick then starts the countdown when manned).
 - This hangar save destroys some ship pieces on its own ~2-4 min after loading (deposit module, corridors swapped for
   construction airlocks; `LastModuleDestructionTime` set), with or without a trip: the game's event, not the mod.
-- Not done yet: the guest going down (the host never teleports the guest: needs the guest to move itself on a
-  channel order); crew, resources, aliens and cargo of the expedition game mode; the ship shuttle's cargo on return.
+- Not done yet (v101): the guest going down (done in v102); crew, resources, aliens and cargo of the expedition game
+  mode; the ship shuttle's cargo on return.
+
+## 2026-12-20: the guest goes down too (v102, away.lua)
+
+- Whoever stands in the ship's shuttle at takeoff goes down: host, guest or both. The shuttle's `PlayerJoinDetection`
+  box marks any `Eden_PlayerCharacter_C` as aboard (the server's copy of the guest counts).
+- Moving the guest: the host sends `away|go|x|y|z` (down) or `away|back|x|y|z`; the guest waits until its copy of
+  the landed shuttle is there (+3 s), moves itself (`K2_SetActorLocation`, teleport), answers `away|at|x|y|z`, and
+  the host moves the server's copy to the same spot. Both sides move, as a Portare lichen does; no stuck pawn.
+- The guest's landed-shuttle terminal: the guest also hooks `GetCurrentGameMode` (far actors and the terminal widget
+  hear "not on the ship" while it is down) and `HarvesterLaunchActivatedOnPlanet` (sends `away|launch`; the host
+  calls the same function on its landed shuttle, which runs the host's way back). The guest's own shuttle copies get
+  no player 0 around their trip calls (`_G.AWAY_BLOCK`, p0 hook on the guest too).
+- Ship shuttle reset to status 0 (docked, idle) instead of 4: with 4 the hangar waited for "espace de dépôt requis"
+  and the shuttle, not in 0/1/5, did not mark players stepping in as aboard, so it never left again.
+- Tests (two windows, hangar save, Taikonu): guest alone down while the host stays aboard, the guest's terminal shows
+  "Retour au vaisseau-mère", its launch brings it back to the ship's shuttle, it walks into the hangar and sees the
+  host. Then both down together (host and guest in the landed shuttle), back from the host's terminal, both in the
+  ship's shuttle, the host sees the guest's body. No crash.
+- Test trap: a player already inside the shuttle's box when it becomes idle is not marked aboard (begin overlap only):
+  step out and back in before `PrepareHarvesterLaunch`. The hangar crew assigned to the shuttle must be in it too
+  (`CheckIfHarvesterIsManned`), else the launch aborts back to status 0.
+- What a real expedition holds (solo trip, actor count after 1 min, ExpeditionMain): `PlantExpeditionGameMode_C`,
+  `PlanetExpeditionGameState_C`, one `CrewPilotCharacter_C` + `CrewPlanetController_C` (the hangar's crew member,
+  spawned by the game mode's `SpawnCrew` from `GameInstance.CrewData` at the shuttle's guard points), a C++
+  `PlanetSite` (radius 3000, `SpawnPattern_Easy`, disabled) with six `BP_GroundAlienSpawner_C` (C++ `AlienSpawner`,
+  `AlienId` 19 here, 0 aliens to spawn yet) spawned at runtime, ~120 `BP_DesertRocks*_Vege_*` (surface decoration,
+  `BP_PlanetsSurfaceCLASS`), the shuttle's turret, sample collector, deposits and racks (level actors, also there in
+  away mode). Idle in the shuttle for 4 min: no alien came (the site stays disabled until something starts it).
+- Trap: reading `GameInstance.CrewData` fields from Lua failed (`Xp` property mapped wrong); read crew elsewhere.
+- Planet fill still to do: crew pilot(s) on the planet, the PlanetSite / ground spawners (what enables them), cargo.
