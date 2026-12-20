@@ -82,6 +82,12 @@ function M.planet_maps(log)
       -- by index: a ForEach nested in the SunSystems ForEach crashed the host inside UE4SS
       local p = s.Planets[pi + 1]
       name, mid, zid, sid = p.PlanetName:ToString(), p.PlanetMapId, p.ZoneId, p.SunMapId
+      -- v103 (fill.lua): what to harvest and which aliens, read by index (no ForEach inside this ForEach)
+      local pl = { elements = {}, aliens = {}, danger = p.DangerLevel }
+      local el, al = p.ElementsToHarvest, p.AlienIDs
+      for i = 1, el:GetArrayNum() do local e = el[i]; pl.elements[#pl.elements + 1] = { id = e.ElementId, amount = e.Amount } end
+      for i = 1, al:GetArrayNum() do pl.aliens[#pl.aliens + 1] = al[i] end
+      M.planet = pl
     end
   end)
   local all = planet_sets()
@@ -109,10 +115,11 @@ local function reset_ship_shuttle(log)
   pcall(function() h.ExpeditionState = 0 end)
   -- docked and idle (0): with 4 (unloading) the hangar waited for storage space it never got, and while not 0/1/5
   -- the shuttle does not mark players stepping in as aboard, so it could not leave again
-  pcall(function() h.CurrentHarvesterStatus = 0 end)
+  -- (after ResetHarvester, which puts it back to 4)
   pcall(function() h:ResetHarvester() end)
   pcall(function() h:OpenHarvesterHatchInstant() end)
   pcall(function() h:UnblockDoor() end)
+  pcall(function() h.CurrentHarvesterStatus = 0 end)
   log("away: ship shuttle reset -> status " .. tostring(safe(function() return h.CurrentHarvesterStatus end)))
 end
 
@@ -164,6 +171,11 @@ function M.down(log)
           end
         end
         M.state = "down"
+        local okf = pcall(function()
+          local h = FindAllOf("BP_Harvester_C") or {}
+          for _, x in ipairs(h) do if valid(x) and far(x) then require("fill").start(log, x:K2_GetActorLocation(), M.planet) end end
+        end)
+        if not okf then log("away: planet fill not started") end
         log("away: planet ready after " .. t .. " s; going down: " .. table.concat(names, ", "))
         return true
       end)
@@ -205,6 +217,7 @@ function M.up(log)
   end
   GT_delay(1500, function() reset_ship_shuttle(log); return true end)
   -- the guest needs a few seconds to come back before its planet copy goes
+  pcall(function() require("fill").stop(log) end)
   GT_delay(8000, function() drop_all(log); M.state = nil; return true end)
 end
 

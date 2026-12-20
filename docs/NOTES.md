@@ -1138,4 +1138,32 @@
   `BP_PlanetsSurfaceCLASS`), the shuttle's turret, sample collector, deposits and racks (level actors, also there in
   away mode). Idle in the shuttle for 4 min: no alien came (the site stays disabled until something starts it).
 - Trap: reading `GameInstance.CrewData` fields from Lua failed (`Xp` property mapped wrong); read crew elsewhere.
-- Planet fill still to do: crew pilot(s) on the planet, the PlanetSite / ground spawners (what enables them), cargo.
+- Correction (later run, below): nothing came because the expedition had not begun: the planet starts on a key press.
+
+## 2026-12-20: the planet filled in away mode (v103, fill.lua)
+
+- A real expedition only begins on a key press after landing (round intro poster, "PRÊT"): `Eden_PlayerCharacter`
+  input calls `PlantExpeditionGameMode.BeginExpedition`. Then the crew's `OnPlanetExpeditionBegin`, the shuttle's
+  `OnExpeditionBeginHarvester`; 10 s later the intruder alarm and `BP_SiteCLASS.OnExpeditionStarted` (sites: wrecks,
+  monoliths...); 17 s later the crew `SetToHarvestAfterLoad` and `GameModeExpedition.SetSpawningState(true)`.
+- After the start (solo real trip, Taikonu): 8 `BP_ChemicalResource_C` and 2 `BP_MetalResource_C` 900-2500 from the
+  shuttle, 6 `AlienCrawlerNasty01_C` from the six ground spawners, the turret shooting them. The resources are made
+  by the C++ part of the expedition game mode (`GameModeExpedition`: `ResourceBlueprints` Metal, Chemical, Radiation,
+  Plant; `MinDistResources`/`MaxDistResources`), one per unit of the galaxy planet's `ElementsToHarvest`
+  ({ElementId, Amount}; Taikonu: element 1 x2, element 7 x8), the Blueprint picked by the element's type
+  (`EnergyLibrary.ReturnElementFromID`: 1 metal "Structure, Câble...", 2 chemical "Poudre à canon, Batterie...",
+  3 radiation, 4 plants).
+- A harvested resource (`BP_PlanetResourceCLASS.OnResourceHarvested`) goes to `GameModeExpedition.AddElementToCargo`
+  then `PlantExpeditionGameMode.AddElementToHarvester`: neither exists in the ship map.
+- v103 (`fill.lua`, host): once the planet is down, 10 s later one resource per unit around the landed shuttle,
+  900-2500 away, on the ground found by `KismetSystemLibrary.LineTraceSingle` (ElementID set before spawning ends);
+  from 20 s, every 75 s, two of the planet's aliens (`AlienIDs`, else the game mode's fallback list for its danger)
+  3000 away with `AlienLibrary.SpawnAlien`, at most 6 alive. Resources are not replicated: the guest shows copies
+  (`res+|class|x|y|z|element|yaw`), dropped when the host's one is gone (`res-|x|y|z`). On the way back the resources
+  are destroyed (`res-|all`) and live aliens killed the game's way and hidden.
+- Test (two windows, both down to Taikonu): "10 resources around the landed shuttle" (rocks with yellow ore and blue
+  crystals seen next to the shuttle), the guest's 10 copies, a wave of 2 aliens (1 seen far away on the guest). Way
+  back: 0 resources and 0 live aliens left on both sides, no crash.
+- `ResetHarvester` puts the ship shuttle back to status 4: status 0 is now set after it.
+- Not done: harvesting adds nothing to a cargo yet, the guest's copies cannot be harvested, no crew pilot on the
+  planet, no intro/"PRÊT" step, no sites (wrecks...).
