@@ -42,7 +42,7 @@ Ranked by how much a co-op game meets it.
 
 1. Rogue humanoid aliens: `BTT_DecideNextAction` (6 calls), `BTT_RogueTrooperDecideNextAction` (3): their
    decisions look at the host only (the v85 FindEnemy fix covers bugs, maybe not troopers).
-2. Explosions: `BP_MagmanonGrenadeExplosion`, `BP_MiniRakExplosion` (3 each), `BP_Explosion_CLASS`: damage or
+2. (v98: damage was already right on the host; explosions now shown on the guest) Explosions: `BP_MagmanonGrenadeExplosion`, `BP_MiniRakExplosion` (3 each), `BP_Explosion_CLASS`: damage or
    effects may reach the host only.
 3. (v97: oxygen state given to the player in the airlock on both machines; doors and the guest going out not tested) Airlocks: `BP_AirlockCLASS.IsPlayerInNoOxygenArea` / `IsPlayerInOpenSpaceArea`: oxygen and open space checked
    for the host only (a guest in an open airlock may not suffocate or be pulled out).

@@ -1006,3 +1006,20 @@
 - Not tested: walking through the doors (the outer door did not open for a pawn pushed with AddMovementInput), the
   guest itself going out, a real boarding. The airlock's own rotation at a corridor end: yaw +90 puts the outer door
   on the space side at a -Y end.
+
+## 2026-12-20: explosions with two players (v98)
+
+- `BP_Explosion_CLASS` (grenades, MiniRak, Magmanon, alien and robot explosions): damage with
+  `ApplyRadialDamageWithFalloff` only when `HasAuthority`, so on the host, and it reaches every pawn. The MiniRak
+  explosion next to an energy barrier hurts only `GetEdenCharacter` (player 0): the v92 rule gives the nearest player
+  (with both players in range only one is hurt; left as is). Camera shake: `PlayWorldCameraShake` (every local camera
+  in range).
+- Test before v98 (grenade explosion spawned 150 in front of the guest on the host): guest 100 -> -140, death and
+  promotion as usual, but the explosion actor does not replicate (`bReplicates` false): the guest saw and heard nothing.
+- v98 (`expl.lua`): the host polls `BP_Explosion_CLASS_C` every 250 ms and sends `expl|class|x|y|z|yaw` once per new
+  explosion; the guest spawns the same class there with `BaseDamage`, `MinimumDamage` and both radii at 0 and no damage
+  over time (an actor spawned on the guest has authority there and would run its own damage).
+- v98 result: grenade and MiniRak explosions shown on the guest at the host's spot (particles `P_Explosive3` active,
+  fire and smoke seen on the guest's screen with its camera shaking); the guest's health unchanged by its copies.
+- Not checked: sound heard on the guest (no audio capture), a real thrown grenade or MiniRak shot, damage over time
+  explosions (poison cloud, acid).
