@@ -85,8 +85,15 @@ function M.planet_maps(log)
       -- v103 (fill.lua): what to harvest and which aliens, read by index (no ForEach inside this ForEach)
       local pl = { elements = {}, aliens = {}, danger = p.DangerLevel }
       local el, al = p.ElementsToHarvest, p.AlienIDs
-      for i = 1, el:GetArrayNum() do local e = el[i]; pl.elements[#pl.elements + 1] = { id = e.ElementId, amount = e.Amount } end
+      for i = 1, el:GetArrayNum() do
+        local e = el[i]
+        pl.elements[#pl.elements + 1] = { id = e.ElementId, amount = e.Amount, type = safe(function() return e.ElementType end, 0) }
+      end
       for i = 1, al:GetArrayNum() do pl.aliens[#pl.aliens + 1] = al[i] end
+      -- v104: the planet's objects (site loot: weapon, module, upgrade schemes...), struct Item
+      pl.items = {}
+      local it = p.ItemsToHarvest
+      for i = 1, it:GetArrayNum() do local x = it[i]; pl.items[#pl.items + 1] = { cat = x.Category, id = x.ItemId, tier = x.Tier } end
       M.planet = pl
     end
   end)
@@ -115,11 +122,14 @@ local function reset_ship_shuttle(log)
   pcall(function() h.ExpeditionState = 0 end)
   -- docked and idle (0): with 4 (unloading) the hangar waited for storage space it never got, and while not 0/1/5
   -- the shuttle does not mark players stepping in as aboard, so it could not leave again
-  -- (after ResetHarvester, which puts it back to 4)
+  -- (after ResetHarvester, which puts it back to 4). v104: with cargo from the planet (fill.lua) it stays 4, unloading:
+  -- the hangar then sends the crates to the ship's storage as after a real trip, and sets 0 once it is empty
   pcall(function() h:ResetHarvester() end)
   pcall(function() h:OpenHarvesterHatchInstant() end)
   pcall(function() h:UnblockDoor() end)
-  pcall(function() h.CurrentHarvesterStatus = 0 end)
+  local dc = safe(function() return h.DepositComponent end)
+  local empty = safe(function() return dc.RemainingDepositCapacity >= dc.MaximumDepositCapacity end, true)
+  if empty then pcall(function() h.CurrentHarvesterStatus = 0 end) else pcall(function() h.CurrentHarvesterStatus = 4 end) end
   log("away: ship shuttle reset -> status " .. tostring(safe(function() return h.CurrentHarvesterStatus end)))
 end
 
@@ -284,6 +294,8 @@ function M.install(log)
   local ch = package.loaded["channel"]
   if ch then
     -- host side: a guest's move done (move the server's copy there too) or its launch from the landed terminal
+    -- v104: the guest used its copy of a site's item
+    ch.handlers["pick"] = function(_, _, body) GT_delay(1, function() require("fill").on_pick(log, body); return true end) end
     ch.handlers["away"] = function(_, sender, body)
       local cmd, rest = body:match("^away|(%a+)|?(.*)$")
       GT_delay(1, function()

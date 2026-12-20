@@ -97,7 +97,7 @@ function M.install(log)
           if ex then ExecuteInGameThread(function() ex.on_msg(log, body) end) end
           return
         end
-        if body:sub(1, 4) == "res+" or body:sub(1, 4) == "res-" then
+        if body:sub(1, 4) == "res+" or body:sub(1, 4) == "res-" or body:sub(1, 5) == "site+" or body:sub(1, 5) == "pkp-|" then
           local fi = package.loaded["fill"]
           if fi then ExecuteInGameThread(function() fi.on_msg(log, body) end) end
           return

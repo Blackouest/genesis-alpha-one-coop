@@ -21,7 +21,7 @@ local RULES = {
   BP_AiWeaponClass_C = "nearest", BP_Projectile_Minion_C = "nearest",
   BP_PortareLichen_C = "nearest", BP_GustonLichen_C = "nearest", BP_EggNestAlienEgg_C = "nearest",
   BP_SampleCLASS_C = "nearest",
-  BP_DefensesCaseClass_C = "nearest", BP_SchemePickupCLASS_C = "nearest", BP_ModuleUpgradeSlot_C = "nearest",
+  BP_DefensesCaseClass_C = "nearest", BP_SchemePickupCLASS_C = "nearest", BP_SiteCLASS_C = "nearest", BP_ModuleUpgradeSlot_C = "nearest",
   BP_EnergyBarrierClass_C = "nearest", BP_AmmoInteraction_C = "nearest", BP_WeaponRackAmmunition_C = "nearest",
 }
 -- Left out on purpose: crew, guard bots, robots, Ida, ghost aliens: they ask for player 0 ~900 times a second only

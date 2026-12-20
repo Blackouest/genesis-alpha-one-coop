@@ -1167,3 +1167,17 @@
 - `ResetHarvester` puts the ship shuttle back to status 4: status 0 is now set after it.
 - Not done: harvesting adds nothing to a cargo yet, the guest's copies cannot be harvested, no crew pilot on the
   planet, no intro/"PRÊT" step, no sites (wrecks...).
+
+## 2026-12-20: harvesting in away mode (v104), sites written but not tested
+
+- Harvest: a player empties a rock with the sample collector's beam (right button; the guest's beam runs on the host
+  through `alt|`). At 0 health the game's OnResourceHarvested needs the expedition game mode, so `fill.lua` does
+  `AddCargo` on the ship's shuttle and hides the crystal on both sides. Tested (two windows, Taikonu): host harvest
+  (shuttle space 10 -> 9), guest harvest (9 -> 8), back aboard the shuttle stays in status 4 and the hangar unloads
+  the crates (space back to 10/10, structure stock 2 -> 3), no crash.
+- `GalaxyBlueprintFunctionLibrary.HarvestElement` returned false: the planet keeps its amounts (to check on a real trip).
+- Sites: a planet's `ItemsToHarvest` (struct Item: Category, ItemId, Tier) are the site loot. Site Blueprints
+  (BP_SiteCLASS): 30 s scan while player 0 is near, then `SpawnPickup` (scheme pickup by category), used with E ->
+  `GameInstance.UpdateScheme`. Code written in `fill.lua` (`site+|`, `pick|`, `pkp-|`, p0 rule for BP_SiteCLASS_C),
+  NOT TESTED yet: test on Laischro (3,3,3, two items) or Salarut (3,3,1).
+- Trap: `LoadAsset` + `ForEachProperty` on BP_DefaultPlanetSiteSet froze the host; read data assets offline.
