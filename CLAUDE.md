@@ -103,6 +103,8 @@ Names below are the ones used so far; check they still exist before relying on t
 - v87 (tested 2026-12-19): infested shelters (egg nests, lichens, slime) started and cleared on the guest too (`infest.lua`, `shl|`).
 - v88 (tested 2026-12-19): infestations sent per guest and kept until its ship is imported (late join, saved nests); guest shots destroy nests.
 - v89 (tested 2026-12-19): the guest follows the host to a planet (`travel.lua`: host calls ClientTravel on the guest controller). 
+- v97 (tested 2026-12-20): airlocks on the guest give the oxygen state to the player in the airlock, not to the guest (`p0.lua`).
+- Trap: the only airlock is the construction airlock (`GameState.SpawnAirlockAt`, called by the exe); the game removes it ~2 min later and throws out whoever is inside.
 - v96 (tested 2026-12-20): guest no longer "lost in space" at the join (module check started once it stands in the ship); loading screen re-hidden if it comes back.
 - v95 (tested 2026-12-20): alien samples shown on the guest (`samples.lua`, `smp|`); guest right button (collector) sent as `alt|1`/`alt|0`.
 - Trap: never start `UpdateCurrentPlayerModule` on the guest before the host's ship is under it: it flags open space and the game runs LostInSpace.

@@ -1,4 +1,4 @@
--- p0.lua (v92, host): game Blueprints that ask for "player 0" get the right player.
+-- p0.lua (v92, host; v97 airlocks on the guest too): game Blueprints that ask for "player 0" get the right player.
 -- Many Blueprints that run on the host call GameplayStatics.GetPlayerCharacter(self, 0) (or PlayerLibrary
 -- GetEdenCharacter, which calls it with the caller as world context): on the server that is always the host, so an
 -- alien attacking the guest never switches to attack mode, explosions only hurt the host, samples go to the host...
@@ -101,12 +101,15 @@ end
 
 function M.install(log)
   local ok, err = pcall(RegisterHook, "/Script/Engine.GameplayStatics:GetPlayerCharacter", function(_, wc)
-    if #players < 2 or _G.COOP_ROLE ~= "host" or _G.P0_OFF or os.time() < quiet_until then return nil end
+    if #players < 2 or _G.P0_OFF or os.time() < quiet_until then return nil end
     local ok2, res = pcall(function()
       local obj = wc:get()
       if not obj or not obj:IsValid() then return nil end
       local r = rule_of(obj)
       if not r then return nil end
+      -- v97: on the guest only the airlocks: they run on both machines, and there player 0 is the guest even when
+      -- the host is the one going out (the guest got the oxygen mask in the middle of the ship)
+      if _G.COOP_ROLE ~= "host" and r ~= "oxygen" then return nil end
       local p = pick(obj, r)
       if p then local k = M.cname[obj:GetClass():GetAddress()] or r; M.counts[k] = (M.counts[k] or 0) + 1 end
       return p
@@ -122,12 +125,14 @@ function M.install(log)
   local n, last_world = 0, nil
   GT_loop(1000, function()
     local t = {}
-    if _G.COOP_ROLE ~= "host" or os.time() < quiet_until then players = t; return false end
+    if not (_G.COOP_ROLE == "host" or _G.COOP_ROLE == "client") or os.time() < quiet_until then players = t; return false end
     local pc = FindFirstOf("PlayerController")
     local w = pc and safe(function() return pc:GetWorld():GetFullName() end)
     if w ~= last_world then last_world = w; quiet(10); return false end
     for _, p in ipairs(FindAllOf("Eden_PlayerCharacter_C") or {}) do
-      if p:IsValid() and safe(function() return p:GetController() end) and not safe(function() return p.IsDead end, false) then t[#t + 1] = p end
+      -- on the guest the host's pawn has no controller there
+      local has_pc = _G.COOP_ROLE == "client" or safe(function() return p:GetController() end)
+      if p:IsValid() and has_pc and not safe(function() return p.IsDead end, false) then t[#t + 1] = p end
     end
     players = t
     n = n + 1

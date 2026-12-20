@@ -986,3 +986,23 @@
   `reveal.lua` watches for a minute and calls `DisplayLoadingScreen(false)` again (seen once, at t+20 s).
 - v96 result: three joins in a row with the guest standing in the ship at the same spot on both sides (42,-312,98),
   no flag, no loading screen left; the safety net never had to act.
+
+## 2026-12-20: airlocks with two players (v97)
+
+- The test ship has no airlock, and building does not make one: a corridor built at an open end through the guest's
+  `build|` (map check passed, 1 energy paid) gave a corridor and a glass divider, no airlock. The only airlock is the
+  construction airlock (`BP_ConstructionAirlock` -> level `re_ConstructionAirlock` with `BP_AirlockCLASS`), placed by
+  `Genesis_GameState.SpawnAirlockAt(position, rotation)`, which only the exe calls (probably when docking with another
+  ship). Spawned by a test script, it is removed by the game about 2 minutes later; with a player inside, that player
+  is thrown into space (host: lost in space, oxygen 1 -> 0 in 5 s, died).
+- The level is sent to the guest like any new ship piece (`lvl|`) and dropped with the host's.
+- The airlock's Blueprint runs on both machines (its doors are triggered by overlaps of either pawn).
+  `Decompress` / `Compress` call `GetEdenCharacter` = player 0: on the host the v92 rule already picks the player
+  in the airlock; on the guest, player 0 is the guest. Test (host in the airlock, `Decompress` on both sides as when
+  the host's pawn touches the outer door): the guest, in the middle of the ship, got `IsInNoOxygenArea` and the mask.
+- v97 (`p0.lua`): the `GetPlayerCharacter` hook also runs on the guest, for airlocks only, with every player pawn
+  (the host's has no controller there). Same test: on the guest the host's copy gets the no-oxygen state, the guest
+  stays at oxygen 1, no mask; host side unchanged (its oxygen ran down in the airlock as in the game).
+- Not tested: walking through the doors (the outer door did not open for a pawn pushed with AddMovementInput), the
+  guest itself going out, a real boarding. The airlock's own rotation at a corridor end: yaw +90 puts the outer door
+  on the space side at a -Y end.
