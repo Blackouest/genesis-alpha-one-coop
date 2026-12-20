@@ -1060,3 +1060,9 @@
 - Result: 15 throwaways, 46/46 pieces with the host's names, guest stays in the ship, hangar terminal and screen there.
 - Limit: a guest counter already past the host's first number (guest's save bigger than the host's ship) is not
   handled yet: the names would differ.
+- First look at the real launch (host alone, hangar terminal): "Terminal de hangar" lists the planets of the current
+  system (Taikonu, Rarliti, Laischro, Salarut), the danger, the resources to harvest and "Lancer le récolteur", which
+  starts a countdown of ~7 s. Nobody was aboard and no crew was assigned: when it ended the shuttle state went to
+  `CurrentHarvesterStatus=2`, `ExpeditionState=2` (crew-less harvest, no travel, no `StartExpedition`). The player
+  launch needs crew aboard and the player in the shuttle (`PlayerJoinDetection` overlap) before the countdown ends:
+  next test, with the host walked into the shuttle first.
