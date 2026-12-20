@@ -1066,3 +1066,12 @@
   `CurrentHarvesterStatus=2`, `ExpeditionState=2` (crew-less harvest, no travel, no `StartExpedition`). The player
   launch needs crew aboard and the player in the shuttle (`PlayerJoinDetection` overlap) before the countdown ends:
   next test, with the host walked into the shuttle first.
+- Real launch with two players (2026-12-20, hangar save, no mod change needed): the player only counts as aboard
+  once inside the shuttle's `PlayerJoinDetection` box. `K2_TeleportTo` into the shuttle is refused by collision
+  (player stays outside), `K2_SetActorLocation(..., teleport=true)` to (-13150,-1150,160) sets `IsPlayerOnBoard=true`.
+  With the host aboard and no crew assigned, `BP_hangarBuilder_C:BeginCountdown()` (same as the terminal button) ran the
+  ~9 s countdown, then `StartExpedition`: host and guest both travelled to `ExpeditionMain` (v89 ClientTravel), the
+  guest was not in the shuttle and followed anyway, both stood in the landed shuttle. Back with the shuttle's
+  "Retour au vaisseau-mère" terminal (`BP_HarvesterTerminal_C`, "Lancer le récolteur", 7 s countdown): both back in
+  the ship in ~2 s, 46 ship pieces rebuilt, no drop, no crash. Note: this save has aliens near the hangar, they killed
+  the host once (promoted to a crew member as usual).
