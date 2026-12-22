@@ -7,3 +7,5 @@
 *.log
 levels.txt
 local/
+__pycache__/
+*.pyc
