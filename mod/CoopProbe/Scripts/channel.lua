@@ -117,6 +117,11 @@ function M.install(log)
           if al then ExecuteInGameThread(function() al.on_adie(log, body) end) end
           return
         end
+        if body:sub(1, 4) == "rtk|" then
+          local tk = package.loaded["tanks"]
+          if tk then tk.on_msg(log, body) end
+          return
+        end
         if body:sub(1, 5) == "cjob|" then
           local cj = package.loaded["crewjob"]
           if cj then cj.on_msg(log, body) end

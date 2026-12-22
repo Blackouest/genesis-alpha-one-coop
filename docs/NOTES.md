@@ -1506,3 +1506,20 @@
     instance). Copying them needs the crew names (Text: never written from Lua); not done.
 - Crew jobs catch-up (v116): the guest had 1 of 4 crew at the first two messages (20 s, 40 s) and all 4 assigned at
   the third (60 s). The released clone was then counted with no job, as in the game.
+
+## 2026-12-22: rescue tanks' contents on the guest (v120)
+
+- The tanks and the ship assault terminal read `Genesis_GameInstance.RescueTanksData` (4 `CrewSaveData`): the tank
+  shows the body from CloneID and IsFemale; the terminal shows Name, CloneID, CloneTier, Experience. On the guest
+  that array is its own save's.
+- v120 (`tanks.lua`): the host sends `rtk|clone,female,tier,xp,ability,name;...` (4 entries, clone -1 = empty) when it
+  changes and every 30 s; the guest writes the fields one by one, the name with `e.Name = FText(name)`, then calls
+  `InitializeRescueTank(index)` on the tanks whose entry changed. A tank with `IsReleasing` is skipped (its opening
+  ends in SpawnRescuedClone, which must find it empty, v119). Self-check `tools/test_tanks.py`.
+- Writing a Text field with an `FText(...)` object worked on the guest and on the host (read back, no freeze): the
+  v110 freeze came from another way of writing `CurrentName`.
+- Test (two windows, tanks spawned by script): guest tank 1 empty and hidden; host fills its tank 1 (clone 3, female,
+  tier 2, XP 150, "Lena Voss") -> sent at once, guest's entry identical, its tank shows the body. Then the guest
+  releases its tank 1 and the host releases its own through `order_for_guest`: crew 4 -> 5 on both sides (no ghost),
+  both entries empty after.
+- Not checked: a real ship assault module and a clone rescued on a boarding.
