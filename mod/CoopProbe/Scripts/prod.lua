@@ -22,6 +22,10 @@ M.KINDS = {
   refine = { "BP_refineryBuilder_C", B .. "BP_refineryBuilder.BP_refineryBuilder_C:SetPreferedAutoRefineryElement", false, "int", "RefineryTerminal_C" },
   gate = { "BP_SecurityGateRelatedActor_C", SG .. "ToggleSecurityGate", false, nil, "SecurityGateTerminal_C" },
   gateauto = { "BP_SecurityGateRelatedActor_C", SG .. "ChangeAutoCloseState", false, nil, "SecurityGateTerminal_C" },
+  -- v117: a rescued clone released from a tank at the ship assault terminal (hold the release button).
+  -- shortcut: the guest's own call also runs locally and may spawn a local copy of the clone; check when a ship
+  -- with a ship assault module and rescued clones is at hand.
+  rescue = { "BP_RescueTankClass_C", "/Game/EdenAlpha1/Blueprints/Structure/RelatedActors/RescueTank/BP_RescueTankClass.BP_RescueTankClass_C:ReleaseRescuedClone", false, nil, "ShipAssaultTerminal_C" },
   -- v116: items dumped at the storage and deposit terminals. Hooked on the terminal widgets (only the guest's
   -- screen calls them); the item is the widget's SelectedCategoryItemID, the place its BuilderModule
   dump = { nil, TW .. "StorageTerminal.StorageTerminal_C:RemoveStorageItem", false, "int", nil, "widget" },

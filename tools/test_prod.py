@@ -16,4 +16,5 @@ assert M.encode("gate", "1,2,3", True) == "prod|gate|1,2,3|"
 k, key, v = M.decode("prod|gate|1,2,3|"); assert k == "gate" and v is True
 for bad in ["prod|refine|1,2,3|", "prod|refine|1,2,3|x", "prod|gate|1,2,3|5", "prod|work|1,2,3|7"]:
     assert M.decode(bad) is None, bad
+k, key, v = M.decode("prod|rescue|1,2,3|"); assert k == "rescue" and v is True
 print("prod.lua self-check ok")

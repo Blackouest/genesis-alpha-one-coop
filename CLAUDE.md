@@ -103,6 +103,8 @@ Names below are the ones used so far; check they still exist before relying on t
 - v87 (tested 2026-12-19): infested shelters (egg nests, lichens, slime) started and cleared on the guest too (`infest.lua`, `shl|`).
 - v88 (tested 2026-12-19): infestations sent per guest and kept until its ship is imported (late join, saved nests); guest shots destroy nests.
 - v89 (tested 2026-12-19): the guest follows the host to a planet (`travel.lua`: host calls ClientTravel on the guest controller). 
+- v117 (loads, 2026-12-22): rescued clone release at the ship assault terminal relayed (`prod.lua`, kind `rescue`); not checked in game (no such module in the test ship).
+- Trap: with a guest connected, planet trips run in the ship map (away.lua): the expedition game mode never runs, so the Genesis mission (boss, eggs, turrets, `GenesisInitiatedByPlayer`) cannot happen in co-op yet.
 - v116 (tested 2026-12-22): crew jobs copied to the guest (`crewjob.lua`, `cjob|`: crew matched by position, `WorkModule` and `AssignedCrew` written); items dumped at the guest's storage and deposit terminals done by the host (`prod.lua`, kinds `dump`, `dumpd`). Self-check `tools/test_crewjob.py`.
 - Trap: `FindAllOf` takes exact class names, not parent classes: reach all builders through `WorkstationComponent_C` and `GetOwner()`.
 - Trap: crew members on the guest have no name and CloneID 0 (not replicated): match them by position.

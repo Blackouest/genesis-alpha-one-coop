@@ -1426,3 +1426,26 @@
     the free count set to 4 (test only), the relayed dump succeeded; the crates went from 4 to 2, through the game's
     own two calls in the terminal's order. Not looked into.
 - Not checked: real clicks in those terminals.
+
+## 2026-12-22: Genesis and ship assault terminals (v117)
+
+- Genesis terminal (`GenesisTerminal`):
+  - Its confirm button calls `PlantExpeditionGameMode.GenesisInitiatedByPlayer()`, and it is enabled only when
+    `GameMode.GenesisBossBug.IsDead` (`CheckIfGenesisIsPossible`). Both go through `GetGameMode`, so they fail on a
+    client.
+  - Bigger problem: with a guest connected, away.lua keeps planets in the ship map, so the expedition game mode never
+    runs. The whole Genesis mission lives in it: `IsGenesisBattle`, `SpawnBossBug`, `SpawnAlienEggs`, turrets, fake
+    crew, celebration, `Harvester.OnGenesisExpeditionBegin`. So the Genesis mission cannot happen in co-op today,
+    even for the host.
+  - The shuttle checks `HangarBuilder.IsGenesisPossibleAtCurrentTarget` (galaxy `CheckIfGenesisIsPossible` at the
+    ship's position).
+  - Plan (roadmap): for a Genesis expedition let the game's own trip run (travel.lua from v89/v90 brought the guest
+    along by ClientTravel), then relay the guest's terminal. Needs a save next to a Genesis candidate planet.
+- Ship assault terminal: `UpdateCurrentShipTarget` only reads. The action is holding the release button:
+  `BP_RescueTankClass.ReleaseRescuedClone()` on the selected tank.
+  - v117 relays it (`prod.lua`, kind `rescue`, only while the guest's ship assault terminal is in use).
+  - Not checked: no ship assault module in the test ship. The guest's own call also runs locally and may spawn a
+    local copy of the clone.
+- Load test: v117 loads on both sides, all hooks set.
+- `crewjob` on the guest still saw 1 crew member of 4 at the second message (40 s after the join), where an earlier
+  run had all four by then: later messages (every 20 s) catch up.
