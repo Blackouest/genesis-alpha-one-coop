@@ -1400,3 +1400,29 @@
 - The guest sees no crew assigned to any station (`WorkstationComponent.AssignedCrew` empty on the guest, 1 on the
   host): its crew assignment terminal lists nobody. Not fixed.
 - Not checked: workshop and security gate (not in the test ship), real clicks in those terminals.
+
+## 2026-12-22: crew jobs on the guest, storage and deposit dumps (v116)
+
+- Crew jobs: the crew assignment terminal reads the station's `WorkstationComponent.AssignedCrew` and each crew
+  member's `WorkModule`; both were empty on the guest.
+  - Crew members have no shared id there: no name, `CloneID` 0. Positions agree within about 200 units.
+  - v116 (`crewjob.lua`): the host sends `cjob|x,y,station key;...` when a job changes and every 20 s (the guest may
+    not have every crew member yet). The guest takes the nearest crew member to each position, sets its
+    `WorkModule`, and refills each station's `AssignedCrew` (writing elements of an object array worked).
+  - `FindAllOf("BP_BUILDER_CLASS_C")` found nothing: exact class names only. Stations are reached through
+    `WorkstationComponent_C:GetOwner()`.
+  - Tests: the first message reached a guest with 1 crew member of 4; the next one, 20 s later, set all four (same
+    counts per station as the host). The guest moved the greenhouse crew member to the clone lab (the game's own
+    call, already relayed by the engine): the host sent the change, the guest showed greenhouse 0, clone lab 1.
+  - A first comparison stripped the station keys (they look like positions) and missed changes. Fixed, and covered
+    by the self-check.
+- Storage and deposit terminals only dump items (sound `Dump...`): `GameState.RemoveOneItemFromStorage(id)`, or the
+  deposit's `ReserveDepositItem` then `RemoveDepositItem`.
+  - v116 hooks the terminal widgets' own functions (`StorageTerminal.RemoveStorageItem`,
+    `DepositTerminal.RemoveDepositItem`; only the guest's screen calls them, and only when an item was removed).
+    The host makes the same calls (`prod|dump|0,0,0|id`, `prod|dumpd|deposit key|id`).
+  - Tests: storage element 1 went from 3 to 2 on the host.
+  - Deposit: the hangar save's deposit holds 4 crates of element 1 but says 8 of 8 free, so the game refuses. With
+    the free count set to 4 (test only), the relayed dump succeeded; the crates went from 4 to 2, through the game's
+    own two calls in the terminal's order. Not looked into.
+- Not checked: real clicks in those terminals.
