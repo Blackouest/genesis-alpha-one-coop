@@ -103,6 +103,8 @@ Names below are the ones used so far; check they still exist before relying on t
 - v87 (tested 2026-12-19): infested shelters (egg nests, lichens, slime) started and cleared on the guest too (`infest.lua`, `shl|`).
 - v88 (tested 2026-12-19): infestations sent per guest and kept until its ship is imported (late join, saved nests); guest shots destroy nests.
 - v89 (tested 2026-12-19): the guest follows the host to a planet (`travel.lua`: host calls ClientTravel on the guest controller). 
+- v106 (tested 2026-12-22): the shuttle's crew member goes down too and harvests by itself (`pilot.lua`, hook on `FindBestResource`); the landed shuttle's hatch opens (it stayed shut: players could not walk out).
+- Trap (tests): never teleport the players out of the landed shuttle, walk with the real key: teleports hid the shut hatch for five versions.
 - v105 (tested 2026-12-22): planet sites (30 s scan, scheme picked up with E by either player); a scheme taken by the host is unlocked on the guest too.
 - v104 (tested 2026-12-20): resources harvested by either player go to the ship shuttle's cargo.
 - Trap: in a hot script, reload a module with `loadfile`, not `require` (it gives the old one back).

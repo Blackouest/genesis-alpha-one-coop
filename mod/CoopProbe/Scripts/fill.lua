@@ -256,6 +256,7 @@ local function collect(log, r, planet)
   local before = safe(function() return sh.DepositComponent.RemainingDepositCapacity end)
   pcall(function() sh:AddCargo(el, -1) end)
   local after = safe(function() return sh.DepositComponent.RemainingDepositCapacity end)
+  if after and after <= 0 then M.full = true end  -- the crew stops harvesting (pilot.lua)
   log(string.format("fill: element %d harvested -> ship shuttle space %s -> %s", r.id, tostring(before), tostring(after)))
 end
 
@@ -263,6 +264,7 @@ end
 function M.start(log, c, planet)
   if not planet then log("fill: planet unknown, nothing placed"); return end
   M.run = M.run + 1
+  M.full = false
   local run = M.run
   GT_delay(10000, function()
     if run == M.run then place_resources(log, c, planet); place_sites(log, c, planet) end

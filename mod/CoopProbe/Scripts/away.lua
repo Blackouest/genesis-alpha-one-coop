@@ -52,6 +52,14 @@ local function ship_shuttle()
   for _, h in ipairs(FindAllOf("BP_Harvester_C") or {}) do if valid(h) and not far(h) then return h end end
 end
 
+local function landed_shuttle()
+  for _, h in ipairs(FindAllOf("BP_Harvester_C") or {}) do if valid(h) and far(h) then return h end end
+end
+-- v106: the real trip lowers the landed shuttle's hatch by itself; here it stayed shut and nobody could walk out
+local function open_landed(log)
+  log("away: landed shuttle's hatch opened -> " .. tostring((pcall(function() landed_shuttle():OpenHarvesterHatchInstant() end))))
+end
+
 -- the planet the game set up for this trip -> ground map, landing zone, sky map.
 -- The galaxy's PlanetMapId / ZoneId / SunMapId are big random numbers: the game takes them modulo the table sizes
 -- (checked against a real trip: Taikonu 4022 % 6 -> PLANET_Dessert, 26657 % 3 -> its third zone, as loaded).
@@ -181,9 +189,14 @@ function M.down(log)
           end
         end
         M.state = "down"
+        open_landed(log)
         local okf = pcall(function()
           local h = FindAllOf("BP_Harvester_C") or {}
-          for _, x in ipairs(h) do if valid(x) and far(x) then require("fill").start(log, x:K2_GetActorLocation(), M.planet) end end
+          for _, x in ipairs(h) do if valid(x) and far(x) then
+            require("fill").start(log, x:K2_GetActorLocation(), M.planet)
+            local ok, err = pcall(require("pilot").start, log, p, x)
+            if not ok then log("away: crew not brought along: " .. tostring(err)) end
+          end end
         end)
         if not okf then log("away: planet fill not started") end
         log("away: planet ready after " .. t .. " s; going down: " .. table.concat(names, ", "))
@@ -227,6 +240,7 @@ function M.up(log)
   end
   GT_delay(1500, function() reset_ship_shuttle(log); return true end)
   -- the guest needs a few seconds to come back before its planet copy goes
+  pcall(function() require("pilot").stop(log) end)
   pcall(function() require("fill").stop(log) end)
   GT_delay(8000, function() drop_all(log); M.state = nil; return true end)
 end
@@ -246,6 +260,7 @@ local function guest_move(log, spot, down)
       p:K2_SetActorLocation(spot, false, {}, true)
       pcall(function() p:GetController():SetViewTargetWithBlend(p, 0, 0, 0, false) end)
       M.guest_down = down
+      if down then open_landed(log) end
       local ch = package.loaded["channel"]
       if ch then ch.to_host(log, "away|at|" .. spot_str(spot)) end
       log("away: guest " .. (down and "on the planet" or "back in the ship's shuttle") .. (ready and "" or " (planet not seen after 60 s)"))
@@ -271,10 +286,6 @@ local function block_all(s)
 end
 
 local terminal_class = {}  -- class address -> is the shuttle's terminal widget
-
-local function landed_shuttle()
-  for _, h in ipairs(FindAllOf("BP_Harvester_C") or {}) do if valid(h) and far(h) then return h end end
-end
 
 -- far actors and the shuttle terminal widget hear "not on the ship" (see install)
 local function game_mode_hook(_, wc, onship)

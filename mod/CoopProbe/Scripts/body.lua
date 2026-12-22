@@ -20,7 +20,7 @@ local last = {} -- pawn address -> {x, y}
 -- a crew member wearing that body, for its materials (on the host only: the guest's crew all show the
 -- default sk_BodyMale, their looks are not replicated)
 local function crew_body()
-  for _, c in ipairs(FindAllOf("CrewCharacterClass_C") or {}) do
+  for _, c in ipairs(FindAllOf("CrewMainCharacterCLASS_C") or {}) do
     local m = valid(c) and safe(function() return c.Mesh end)
     if valid(m) and safe(function() return m.SkeletalMesh:GetFName():ToString() end) == BODY then return m end
   end
@@ -125,7 +125,7 @@ local function host_looks(log)
     if valid(pc) and not safe(function() return pc:IsLocalController() end, true) then
       local key = safe(function() return pc:GetFName():ToString() end, "?")
       local msgs, sig = {}, {}
-      for _, c in ipairs(FindAllOf("CrewCharacterClass_C") or {}) do
+      for _, c in ipairs(FindAllOf("CrewMainCharacterCLASS_C") or {}) do
         if valid(c) then
           local l = c:K2_GetActorLocation()
           local lk = look(c)
@@ -155,7 +155,7 @@ function M.on_crw(log, body)
   x, y = tonumber(x), tonumber(y)
   if not x then return end
   local best, bd
-  for _, c in ipairs(FindAllOf("CrewCharacterClass_C") or {}) do
+  for _, c in ipairs(FindAllOf("CrewMainCharacterCLASS_C") or {}) do
     if valid(c) then
       local l = c:K2_GetActorLocation()
       local d = (l.X - x) ^ 2 + (l.Y - y) ^ 2

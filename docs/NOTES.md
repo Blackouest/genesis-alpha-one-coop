@@ -1204,3 +1204,25 @@
 - Trap: a short teleport of the guest (`away|at|`) can be undone by the server: walk with the real key.
 - Trap (tests): destroyed actors still show up in `FindAllOf` for some seconds (until garbage collection): count what is
   left on the guest ~20 s after the way back, not at once.
+
+## 2026-12-22: the crew harvests on the planet, the landed hatch opens (v106, pilot.lua)
+
+- The real trip: `PlantExpeditionGameMode.SpawnCrew` makes one `CrewPilotCharacter_C` per crew member at the landed
+  shuttle's `AI_PoiHarvesterGuard1..4` (+90), `InitializeCrewCharacter`, `Job = 3`, `UpdateCrewSuit`; 17 s after the
+  start `SetToHarvestAfterLoad`, then its behaviour tree works alone (0.3 of a rock per drill cycle, 3 XP each).
+- In the ship map the tree runs as it is, navigation included (the navmesh covers the far-away planet a few seconds
+  after landing). Only `BTT_FindRessource.FindBestResource` fails: it needs the expedition game state and the game
+  mode's `AllResources`. A hook sets its two out values: nearest of `fill.lua`'s resources, preferred element first,
+  none once the cargo is full. Emptied rocks were already counted by `fill.lua` (health <= 0 -> `AddCargo`).
+- The crew member stays in the ship's shuttle, hidden, not damageable, not moving; on return it takes the pilot's
+  health and XP, or dies there if the pilot died (`SetCharacterDead`, `StartDestroyDelay(30)`, `OnDeath`).
+- `body.lua` now lists `CrewMainCharacterCLASS_C` (parent of both classes), so the guest sees the pilot's looks.
+- Found on the way: the landed shuttle's hatch stayed shut in away mode since v101 (the pilot walked into it; the tests
+  always teleported the players out). `OpenHarvesterHatchInstant` on the host and on the guest's copy.
+- `GetXP` / `SetXP` / `SetCrewId` are on the character itself (`CrewCharacter` in the disassembly is the parent class).
+- Tests (two windows, host down to Laischro, guest aboard), no crash:
+  - the pilot walks out, harvests (shuttle space 10 -> 9 -> 8), gains XP, fights or flees the aliens;
+  - while down, the hidden crew member aboard is not damageable and not moving;
+  - back alive: Estrada visible, damageable and walking again, health 94 and XP 82 -> 124 taken from the pilot;
+  - pilot killed on the planet: the crew member aboard dies the game's way, 3 crew left, none assigned to the hangar.
+- Limit: the guest sees the pilot walk, not its animation or harvest beam.
