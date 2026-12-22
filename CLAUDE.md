@@ -103,6 +103,8 @@ Names below are the ones used so far; check they still exist before relying on t
 - v87 (tested 2026-12-19): infested shelters (egg nests, lichens, slime) started and cleared on the guest too (`infest.lua`, `shl|`).
 - v88 (tested 2026-12-19): infestations sent per guest and kept until its ship is imported (late join, saved nests); guest shots destroy nests.
 - v89 (tested 2026-12-19): the guest follows the host to a planet (`travel.lua`: host calls ClientTravel on the guest controller). 
+- v113 (tested 2026-12-22): hyperdrive charge copied to the guest (`stat|` key `hc`); RETOUR in the game list; gap in the pause menu; DLC compared at the join (`dlc|`, `dlcw|`, note on both screens, `guests.lua`).
+- Trap: the HUD's log line (`TextBlock_LogMessage1`) is rewritten by the game at once and its box can be hidden: for a note, add our own TextBlock to the HUD's root Overlay (`guests.note`).
 - v112 (tested 2026-12-22): several games to host (`saves.lua`): copies `CoopSave_<n>.sav` + index `CoopSaves.txt` next to the run slot `Savegame2.sav`; list under HÉBERGER; pause menu name box and "SAUVEGARDER (CO-OP)" (native `GenesisGameState.SaveGame`). Self-check `tools/test_saves.py`.
 - Trap: the game has one run slot (`Savegame2.sav`, name fixed in C++); it writes it only on leaving to the menu, or when `GenesisGameState.SaveGame()` is called.
 - v111 (tested 2026-12-22): galaxy terminal on the guest; its HYPERVOYAGE (and abort) done by the host's bridge builder (`hj|`, `paint.lua`); doors checked identical.

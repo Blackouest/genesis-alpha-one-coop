@@ -122,34 +122,52 @@ function M.install(log, become_host, become_client, get_role)
     local name = menu:GetFullName()
     if name ~= menu_name or (not buttons and ticks % 50 == 0) then menu_name = name; buttons = inject(log, menu); was = {} end
     if not buttons then return false end
+    local add, drop = nil, false
     for role, btn in pairs(buttons) do
       local pressed = btn and btn:IsValid() and safe(function() return btn:IsPressed() end, false)
+      local clicked = was[role] and not pressed and safe(function() return btn:IsHovered() end, false)
       local n = tonumber(role:match("^save(%d+)$") or "")
       local sv = package.loaded["saves"]
-      local games = (role == "host" and sv and not M.choosing) and safe(function() return sv.read().slots end, {}) or {}
-      if was[role] and not pressed and safe(function() return btn:IsHovered() end, false) and n then
+      if not clicked then
+      elseif n then
         -- v112: a game picked in the list: its copy goes into the run slot, then Continue as before
         log("menu: game " .. n .. " picked")
         if sv.use(log, n) and continue_game(log) then M.pending = "host" end
-      elseif was[role] and not pressed and safe(function() return btn:IsHovered() end, false) and #games >= 2 then
-        -- v112: several games kept: list them under the buttons, the host picks one
-        -- shortcut: no back button; add one if the list grows
-        M.choosing = true
-        local list = btn:GetParent():GetParent()
-        for _, g in ipairs(games) do
-          local b = make_entry(log, menu, list, "save" .. g.n, ((g.name and g.name ~= "") and g.name or ("PARTIE " .. g.n)) .. " - " .. (g.date or ""))
-          if b then buttons["save" .. g.n] = b end
-        end
-        log("menu: host clicked, " .. #games .. " games listed")
-      elseif was[role] and not pressed and safe(function() return btn:IsHovered() end, false) then
-        local can = safe(function() return M.btn_continue:GetIsEnabled() end, true)
-        if not can then log("menu: " .. role .. " clicked but there is no save to continue")
+      elseif role == "saveback" then
+        drop = true  -- v113: back: the list goes away
+      elseif role == "host" and M.choosing then
+        -- the list is already shown: nothing more
+      else
+        local games = (role == "host" and sv) and safe(function() return sv.read().slots end, {}) or {}
+        if #games >= 2 then
+          -- v112: several games kept: list them under the buttons, the host picks one (v113: and a back entry)
+          M.choosing, M.seq = true, (M.seq or 0) + 1
+          local list = btn:GetParent():GetParent()
+          add = {}
+          for _, g in ipairs(games) do
+            add["save" .. g.n] = make_entry(log, menu, list, "save" .. g.n .. "x" .. M.seq, ((g.name and g.name ~= "") and g.name or ("PARTIE " .. g.n)) .. " - " .. (g.date or ""))
+          end
+          add.saveback = make_entry(log, menu, list, "saveback" .. M.seq, "RETOUR")
+          log("menu: host clicked, " .. #games .. " games listed")
         else
-          log("menu: " .. role .. " clicked, loading the save")
-          if continue_game(log) then M.pending = role end
+          local can = safe(function() return M.btn_continue:GetIsEnabled() end, true)
+          if not can then log("menu: " .. role .. " clicked but there is no save to continue")
+          else
+            log("menu: " .. role .. " clicked, loading the save")
+            if continue_game(log) then M.pending = role end
+          end
         end
       end
       was[role] = pressed
+    end
+    -- the table is not changed while it is walked
+    if add then for k, b in pairs(add) do if b then buttons[k] = b end end end
+    if drop then
+      for k, b in pairs(buttons) do
+        if k:match("^save") then pcall(function() b:GetParent():RemoveFromParent() end); buttons[k] = nil; was[k] = nil end
+      end
+      M.choosing = false
+      log("menu: game list closed")
     end
     return false
   end)

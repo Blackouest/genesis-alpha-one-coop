@@ -124,6 +124,8 @@ local function pause_entries(log, pm)
   local list = w.ButtonList_Main
   if not (list and list:IsValid()) then return nil end
   local btn = mn.make_entry(log, pm, list, "pausesave", "SAUVEGARDER (CO-OP)")
+  -- v113: the pause menu's last entry has no gap under it: put one above ours
+  safe(function() local sl = btn:GetParent().Slot; local p = sl.Padding; sl:SetPadding({ Left = p.Left, Top = 25, Right = p.Right, Bottom = 0 }) end)
   local box = StaticConstructObject(StaticFindObject("/Script/UMG.EditableTextBox"), pm.WidgetTree, FName("Coop_SaveName"))
   if not (btn and box and box:IsValid()) then return nil end
   local idx = M.read()

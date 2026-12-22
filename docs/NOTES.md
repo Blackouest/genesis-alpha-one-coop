@@ -1347,3 +1347,19 @@
 - Not checked: a real new game through the game's own button, a game over dropping a game, the guest joining a game
   picked this way (nothing differs for it), the guest's pause menu (no entry there on purpose).
 - Shortcuts: no back button in the list; no gap above "SAUVEGARDER (CO-OP)" in the pause menu.
+
+## 2026-12-22: leftovers and DLC (v113)
+
+- Hyperdrive charge: the bridge's `HyperdriveCharge` and `IsHyperdriveCharged` go with the ship numbers (`stat|`, key
+  `hc`, thousandths) and are written on the guest's bridge. Checked: same values on both sides (0, charged).
+- Game list under HÉBERGER: a RETOUR entry removes the list; HÉBERGER opens it again; picking a game still works
+  (game 1 picked after a back and a reopen, 46 levels exported). Entries get a new widget name each time.
+- Pause menu: 25 px above "SAUVEGARDER (CO-OP)" (seen on screen).
+- DLC: `GenesisGameInstance.HasDLC(id)`; the ids in use are the corporations' `DLCID` (`MetaGameLibrary.
+  ReturnCorporationDataFromID`: -1, 0, 1 on this build). The test copy has none (ids 0..5 all false).
+  - The guest sends `dlc|<ids>` with its id at the join; the host compares with its own and, when the guest lacks one,
+    shows a note on its screen and sends `dlcw|<ids>` so the guest shows it too.
+  - Test: host made to claim DLC 1 in a hot script, guest sent `dlc|`: the note showed in both windows.
+  - The HUD's log line was rewritten at once (note never seen): the note is now our own TextBlock in the HUD's root
+    Overlay, removed after 20 s.
+- Not checked: what a missing DLC really breaks for a guest (no DLC owned here).

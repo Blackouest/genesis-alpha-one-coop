@@ -53,6 +53,12 @@ local function snapshot(gs)
   end
   parts[#parts + 1] = "el=" .. table.concat(el, ",")
   parts[#parts + 1] = "dpi=" .. table.concat(dp, ",")
+  -- v113: the bridge's hyperdrive charge (not replicated: the guest's charge bar kept its own), in thousandths
+  local br = FindFirstOf("BP_bridgeBuilder_C")
+  if valid(br) then
+    parts[#parts + 1] = "hc=" .. math.floor((safe(function() return br.HyperdriveCharge end, 0) or 0) * 1000 + 0.5) .. ","
+      .. (safe(function() return br.IsHyperdriveCharged end, false) and 1 or 0)
+  end
   return table.concat(parts, ";")
 end
 
@@ -90,6 +96,16 @@ function M.on_stat(log, body)
   end
   if not M.stats then log("shipstats: received the host's ship numbers") end
   M.stats = t
+  if t.hc and t.hc[1] then
+    -- called from the message hook: write the bridge on the game thread
+    ExecuteInGameThread(function()
+      local br = FindFirstOf("BP_bridgeBuilder_C")
+      if valid(br) then
+        pcall(function() br.HyperdriveCharge = t.hc[1] / 1000 end)
+        pcall(function() br.IsHyperdriveCharged = t.hc[2] == 1 end)
+      end
+    end)
+  end
 end
 
 local function set(p, v) pcall(function() p:set(v) end) end

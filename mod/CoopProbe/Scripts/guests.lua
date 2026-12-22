@@ -65,6 +65,64 @@ local function on_gid(log, sender, body)
     r.tier, r.ability, r.hp, tostring(ok)))
 end
 
+------------------------------------------------------------------ v113: DLC on both sides
+-- GenesisGameInstance.HasDLC(id) (ids from the corporations' DLCID: -1 none, 0, 1...). A DLC the host has and the
+-- guest lacks can put content in the host's ship the guest's game cannot load: both are told on screen.
+local DLC_IDS = { 0, 1, 2, 3, 4, 5 }
+local function my_dlcs()
+  local gi = FindFirstOf("Genesis_GameInstance_C")
+  local t = {}
+  for _, id in ipairs(DLC_IDS) do
+    if gi and safe(function() return gi:HasDLC(id) end, false) == true then t[#t + 1] = id end
+  end
+  return t
+end
+M.my_dlcs = my_dlcs
+
+-- a note on screen for 20 s: our own TextBlock added to the HUD's root panel (the HUD's log line is rewritten by
+-- the game at once, and its box can be hidden)
+function M.note(log, text)
+  log("guests: note on screen: " .. text)
+  local hud
+  for _, p in ipairs(FindAllOf("Eden_PlayerCharacter_C") or {}) do
+    if valid(p) and safe(function() return p:IsLocallyControlled() end, false) then hud = safe(function() return p.PlayerHud end) end
+  end
+  local root = valid(hud) and safe(function() return hud.WidgetTree.RootWidget end)
+  if not valid(root) then log("guests: no HUD for the note"); return end
+  M.notes = (M.notes or 0) + 1
+  local tb = StaticConstructObject(StaticFindObject("/Script/UMG.TextBlock"), hud.WidgetTree, FName("Coop_Note" .. M.notes))
+  local ok = valid(tb) and pcall(function()
+    tb:SetText(FText(text))
+    tb:SetColorAndOpacity({ SpecifiedColor = { R = 1, G = 0.6, B = 0.1, A = 1 }, ColorUseRule = 0 })
+    local slot = root:AddChild(tb)
+    pcall(function() slot:SetHorizontalAlignment(1); slot:SetVerticalAlignment(0); slot:SetPadding({ Left = 0, Top = 120, Right = 0, Bottom = 0 }) end)
+    pcall(function() slot:SetAnchors({ Minimum = { X = 0.5, Y = 0.15 }, Maximum = { X = 0.5, Y = 0.15 } }); slot:SetAlignment({ X = 0.5, Y = 0 }); slot:SetAutoSize(true) end)
+  end)
+  log("guests: note shown -> " .. tostring(ok) .. " in " .. safe(function() return root:GetClass():GetFName():ToString() end, "?"))
+  GT_delay(20000, function() pcall(function() tb:RemoveFromParent() end); return true end)
+end
+
+local function missing_text(ids) return "DLC de l'hote absent chez l'invite (" .. table.concat(ids, ", ") .. ") : du contenu peut manquer chez l'invite." end
+
+-- host: the guest's DLC list
+local function on_dlc(log, sender, body)
+  local theirs = {}
+  for id in (body:match("^dlc|(.*)$") or ""):gmatch("%-?%d+") do theirs[tonumber(id)] = true end
+  local missing = {}
+  for _, id in ipairs(M.my_dlcs()) do if not theirs[id] then missing[#missing + 1] = id end end
+  log("guests: guest DLC '" .. body:sub(5) .. "', host DLC '" .. table.concat(M.my_dlcs(), ",") .. "', missing on the guest: " .. #missing)
+  if #missing == 0 then return end
+  M.note(log, missing_text(missing))
+  local ch = package.loaded["channel"]
+  if ch then ch.to_guest(log, sender, "dlcw|" .. table.concat(missing, ",")) end
+end
+-- guest: the host says which of its DLC we lack
+function M.on_msg(log, body)
+  local ids = {}
+  for id in (body:match("^dlcw|(.*)$") or ""):gmatch("%-?%d+") do ids[#ids + 1] = id end
+  ExecuteInGameThread(function() M.note(log, missing_text(ids)) end)
+end
+
 -- guest: send our id once the join is over (made once, kept in our own mod folder)
 function M.hello(log)
   local f = io.open(ID, "r")
@@ -75,12 +133,15 @@ function M.hello(log)
     local w = io.open(ID, "w"); if w then w:write(id); w:close() end
   end
   local ch = package.loaded["channel"]
-  if ch then ch.to_host(log, "gid|" .. id) end
+  if ch then ch.to_host(log, "gid|" .. id); ch.to_host(log, "dlc|" .. table.concat(my_dlcs(), ",")) end
 end
 
 function M.install(log)
   local ch = package.loaded["channel"]
-  if ch and ch.handlers then ch.handlers["gid"] = function(lg, sender, body) ExecuteInGameThread(function() on_gid(lg, sender, body) end) end end
+  if ch and ch.handlers then
+    ch.handlers["gid"] = function(lg, sender, body) ExecuteInGameThread(function() on_gid(lg, sender, body) end) end
+    ch.handlers["dlc"] = function(lg, sender, body) ExecuteInGameThread(function() on_dlc(lg, sender, body) end) end
+  end
   GT_loop(30000, function()
     if _G.COOP_ROLE == "host" and next(M.ids) then pcall(M.save, log) end
     return false
