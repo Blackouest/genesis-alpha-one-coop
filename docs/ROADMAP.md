@@ -82,5 +82,5 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [ ] Connection between PCs, owner's choice (2026-12-17): first a free virtual LAN (Radmin VPN) to test on two real PCs; the guest puts the host's virtual IP in host.txt
 - [ ] Later: relay through the owner's own dedicated game server (forwards the game's UDP port to the host), so friends install nothing
 - [x] Two buttons in the game's main menu: "Host a co-op game" and "Join a co-op game" (owner's request), replacing F9/F8 (v55; the join address still comes from host.txt)
-- [ ] Save choice when clicking "HÉBERGER (CO-OP)": let the host pick which save to host instead of always loading the last one (owner's request, 2026-12-22)
+- [x] Save choice when clicking "HÉBERGER (CO-OP)" (owner's request, 2026-12-22): v112 keeps one copy per game, lists them under the button, and a named save from the pause menu ("SAUVEGARDER (CO-OP)")
 - [ ] Install as an add-on into the Epic install so DLC still works

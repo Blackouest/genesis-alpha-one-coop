@@ -10,7 +10,7 @@ local LABELS = { host = "HÉBERGER (CO-OP)", client = "REJOINDRE (CO-OP)" }
 -- Each game entry is an Overlay (VerticalBox gap 0,0,0,25) stacking: a dark Image (background, fill),
 -- the Button (fill) with its TextBlock (padding 4,8,4,8, centred vertically), and a 340x75 Spacer
 -- (minimum size). Ours copy that stack from the first entry; our gap goes above (the last entry has none).
-local function make_entry(log, menu, list, role)
+local function make_entry(log, menu, list, role, label)
   local first = list:GetChildAt(0)
   local bg_model, btn_model, sp_model = first:GetChildAt(0), first:GetChildAt(1), first:GetChildAt(2)
   local txt_model = btn_model:GetChildAt(0)
@@ -24,7 +24,7 @@ local function make_entry(log, menu, list, role)
   btn:SetStyle(btn_model.WidgetStyle)
   txt:SetFont(txt_model.Font); txt:SetColorAndOpacity(txt_model.ColorAndOpacity)
   safe(function() txt:SetJustification(txt_model.Justification) end)
-  txt:SetText(FText(LABELS[role]))
+  txt:SetText(FText(label or LABELS[role]))
   sp:SetSize(sp_model.Size)
 
   local ts = btn:AddChild(txt)
@@ -39,6 +39,8 @@ local function make_entry(log, menu, list, role)
   slot:SetHorizontalAlignment(first.Slot.HorizontalAlignment)
   return btn
 end
+M.make_entry = make_entry
+M.widgets_by_name = nil
 
 -- The menu's buttons are not Blueprint variables and GetWidgetFromName is not callable in 4.23:
 -- walk the widget tree (panels and content widgets) and index widgets by name.
@@ -57,6 +59,8 @@ local function widgets_by_name(menu)
   end
   return found, n
 end
+
+M.widgets_by_name = widgets_by_name
 
 local function inject(log, menu)
   if M.build_failed then return nil end
@@ -78,6 +82,9 @@ local function inject(log, menu)
   -- no retry after a failure: it would add a half-built entry again every second
   if not okb then M.build_failed = true; log("menu: building the entries failed: " .. tostring(b)); return nil end
   if b.host and b.client then log("menu: host and join buttons added") end
+  -- v112: the menu shows: the run slot holds the current game's latest save
+  local sv = package.loaded["saves"]
+  if sv then pcall(sv.sync, log) end
   return b
 end
 
@@ -90,6 +97,12 @@ end
 
 -- become_host / become_client: the F9 / F8 handlers from main.lua
 function M.install(log, become_host, become_client, get_role)
+  -- v112: the game's own new game starts another game (the old one keeps its copy)
+  pcall(function()
+    RegisterHook("/Game/EdenAlpha1/Blueprints/MainMenuGameMode.MainMenuGameMode_C:StartNewGame", function()
+      GT_delay(1, function() local sv = package.loaded["saves"]; if sv then pcall(sv.new_game, log) end; return true end)
+    end)
+  end)
   local menu, menu_name, buttons, was, ticks = nil, nil, nil, {}, 0
   GT_loop(20, function()  -- a click lasts ~100 ms: poll every 20 ms
     if get_role() then return true end  -- role already chosen (button or key): nothing left to do here
@@ -111,7 +124,24 @@ function M.install(log, become_host, become_client, get_role)
     if not buttons then return false end
     for role, btn in pairs(buttons) do
       local pressed = btn and btn:IsValid() and safe(function() return btn:IsPressed() end, false)
-      if was[role] and not pressed and safe(function() return btn:IsHovered() end, false) then
+      local n = tonumber(role:match("^save(%d+)$") or "")
+      local sv = package.loaded["saves"]
+      local games = (role == "host" and sv and not M.choosing) and safe(function() return sv.read().slots end, {}) or {}
+      if was[role] and not pressed and safe(function() return btn:IsHovered() end, false) and n then
+        -- v112: a game picked in the list: its copy goes into the run slot, then Continue as before
+        log("menu: game " .. n .. " picked")
+        if sv.use(log, n) and continue_game(log) then M.pending = "host" end
+      elseif was[role] and not pressed and safe(function() return btn:IsHovered() end, false) and #games >= 2 then
+        -- v112: several games kept: list them under the buttons, the host picks one
+        -- shortcut: no back button; add one if the list grows
+        M.choosing = true
+        local list = btn:GetParent():GetParent()
+        for _, g in ipairs(games) do
+          local b = make_entry(log, menu, list, "save" .. g.n, ((g.name and g.name ~= "") and g.name or ("PARTIE " .. g.n)) .. " - " .. (g.date or ""))
+          if b then buttons["save" .. g.n] = b end
+        end
+        log("menu: host clicked, " .. #games .. " games listed")
+      elseif was[role] and not pressed and safe(function() return btn:IsHovered() end, false) then
         local can = safe(function() return M.btn_continue:GetIsEnabled() end, true)
         if not can then log("menu: " .. role .. " clicked but there is no save to continue")
         else

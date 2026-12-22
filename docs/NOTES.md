@@ -1326,3 +1326,24 @@
 - Left: the guest's `HyperdriveCharge` stays its own (0.67 vs 1.0 on the host): its charge bar can be wrong
   (`IsHyperdriveCharged` matched). The guest's own local call still runs (it may take the travel cost from its copy
   of the storage, replaced by the host's numbers). Abort not clicked. The sky after the jump not compared.
+
+## 2026-12-22: choosing and naming the game to host (v112, owner's request)
+
+- The game has one run slot: `SaveGames/Savegame2.sav` (C++, `%sSaveGames/%s.sav`), "Continue"
+  (`MainMenuGameMode.ContinueGame`: ResetGameInstance, OpenLevel LoadGame) always loads it; a new game replaces it.
+- Native save on demand: `GenesisGameState.SaveGame()` (with `CanSaveGame()`) rewrote `Savegame2.sav` at once, no
+  crash. The save folder from Lua: `KismetSystemLibrary.GetProjectSavedDirectory()` (follows `-saveddirsuffix`).
+- v112 (`saves.lua`): one copy per game, `CoopSave_<n>.sav`, and an index `CoopSaves.txt` (`current|n`, `n|date|name`),
+  next to the run slot.
+  - Main menu shown: the run slot is copied into the current game's copy (dated). Run slot gone (game over): that
+    game leaves the list. The game's own new game (hook on `StartNewGame`) makes the next save another game.
+  - HÉBERGER with two games or more: one entry per game under the buttons ("name - date"); the picked copy goes into
+    the run slot, then Continue and the host flow as before. One game: as before.
+  - Pause menu (host or solo, `GamePause_C`, list `ButtonList_Main`): a name box and "SAUVEGARDER (CO-OP)": the game's
+    native save, then the copy, kept under that name.
+- Test (host window): pause menu entries shown; typed "alpha un" and saved -> "game 1 saved as 'alpha un'". With a
+  second game (an October save named "beta deux"): HÉBERGER listed both, "beta deux" picked -> run slot replaced,
+  host flow on a 31-level ship (game 1 has 46). Self-check of the index logic: `tools/test_saves.py`.
+- Not checked: a real new game through the game's own button, a game over dropping a game, the guest joining a game
+  picked this way (nothing differs for it), the guest's pause menu (no entry there on purpose).
+- Shortcuts: no back button in the list; no gap above "SAUVEGARDER (CO-OP)" in the pause menu.
