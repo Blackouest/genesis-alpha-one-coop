@@ -1168,7 +1168,7 @@
 - Not done: harvesting adds nothing to a cargo yet, the guest's copies cannot be harvested, no crew pilot on the
   planet, no intro/"PRÊT" step, no sites (wrecks...).
 
-## 2026-12-20: harvesting in away mode (v104), sites written but not tested
+## 2026-12-20: harvesting in away mode (v104), sites written (tested 2026-12-22, below)
 
 - Harvest: a player empties a rock with the sample collector's beam (right button; the guest's beam runs on the host
   through `alt|`). At 0 health the game's OnResourceHarvested needs the expedition game mode, so `fill.lua` does
@@ -1179,5 +1179,28 @@
 - Sites: a planet's `ItemsToHarvest` (struct Item: Category, ItemId, Tier) are the site loot. Site Blueprints
   (BP_SiteCLASS): 30 s scan while player 0 is near, then `SpawnPickup` (scheme pickup by category), used with E ->
   `GameInstance.UpdateScheme`. Code written in `fill.lua` (`site+|`, `pick|`, `pkp-|`, p0 rule for BP_SiteCLASS_C),
-  NOT TESTED yet: test on Laischro (3,3,3, two items) or Salarut (3,3,1).
+  tested on 2026-12-22 (next section).
 - Trap: `LoadAsset` + `ForEachProperty` on BP_DefaultPlanetSiteSet froze the host; read data assets offline.
+
+## 2026-12-22: planet sites tested (v104), schemes shared with the guest (v105)
+
+- Test (two windows on one PC, hangar save, both players down). Laischro (3,3,3): satellite with a harvester upgrade
+  (cat 38 id 4) and shipwreck with an element location (cat 32 id 9), same spots on both sides. Host at one site and
+  guest at the other at the same time: both 30 s scans run to the end, "Analyse du site 20%...100%" on the guest's HUD.
+- Pick up with the real E key. Host: scheme unlocked, the guest's site marked as taken. Guest (walked there with the
+  real key): `pick|` reaches the host, scheme unlocked on both sides with the game's card, copy marked collected.
+- Way back: both in the ship's shuttle, 0 sites, pickups or resources left on both sides, no crash.
+- Gap found: a scheme taken by the host stayed locked on the guest. v105: on `pkp-|` the guest calls the game's
+  `UpdateScheme` unless it used its own copy (transmissions, cat 22 and 36, left out: they do not use UpdateScheme).
+- v105 test on Salarut (3,3,1), fresh start of both windows, shipwreck with a weapon (cat 1 id 18): the host picks it
+  with E, the guest logs "scheme cat 1 id 18 unlocked here" and both screens show the "Nouvelle arme" card (scan
+  advanced by script here, the full 30 s having been checked on Laischro). Lost supplies site seen too, one run before.
+- Not tested: a player using a pickup the other one scanned. The guest's copy only scans for the guest, so a site
+  scanned by the host alone shows no pickup on the guest until the guest scans it too.
+- Launch by script: `hb.NextHarvesterPlanetIndexDest = i` then `hb.Harvester:PrepareHarvesterLaunch(i)` (it is on the
+  shuttle, not on the hangar). With crew assigned but not aboard, `CheckIfHarvesterIsManned` is false and the launch
+  never starts or aborts: the tests emptied `hb.WorkstationComponent.AssignedCrew` with a player aboard.
+- Trap: `package.loaded[x] = nil` + `require` in a hot script gives the old module back; use `loadfile` on the script.
+- Trap: a short teleport of the guest (`away|at|`) can be undone by the server: walk with the real key.
+- Trap (tests): destroyed actors still show up in `FindAllOf` for some seconds (until garbage collection): count what is
+  left on the guest ~20 s after the way back, not at once.

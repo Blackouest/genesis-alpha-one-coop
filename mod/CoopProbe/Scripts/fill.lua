@@ -135,7 +135,7 @@ local function make_site(ctx, name, p, yaw, it)
   if not a then return nil end
   pcall(function() a:SpawnSchemePickup(item_of(it)) end)
   pcall(function() a:OnExpeditionStarted() end)
-  M.sites[#M.sites + 1] = { actor = a, x = p.X, y = p.Y }
+  M.sites[#M.sites + 1] = { actor = a, x = p.X, y = p.Y, item = it }
   return a
 end
 
@@ -359,12 +359,23 @@ function M.on_msg(log, body)
   local px, py = body:match("^pkp%-|(%-?%d+)|(%-?%d+)$")
   if px then
     px, py = tonumber(px), tonumber(py)
+    local item
     for _, st in ipairs(M.sites) do
-      if (st.x - px) ^ 2 + (st.y - py) ^ 2 < 25 then pcall(function() st.actor.IsPickupSpawned = true end) end
+      if (st.x - px) ^ 2 + (st.y - py) ^ 2 < 25 then item = st.item; pcall(function() st.actor.IsPickupSpawned = true end) end
     end
     for _, pk in ipairs(FindAllOf("BP_SchemePickupCLASS_C") or {}) do
       local l = valid(pk) and safe(function() return pk:K2_GetActorLocation() end)
-      if l and (l.X - px) ^ 2 + (l.Y - py) ^ 2 < 1500 ^ 2 then pcall(function() pk:OnPickupCollected() end) end
+      if l and (l.X - px) ^ 2 + (l.Y - py) ^ 2 < 1500 ^ 2 then
+        -- this player used its own copy: already unlocked here
+        if safe(function() return pk.IsPickupCollected end, false) then item = nil end
+        pcall(function() pk:OnPickupCollected() end)
+      end
+    end
+    -- v105: the scheme taken by the host is unlocked here too, with the game's card
+    -- (22 and 36 are transmissions: the pickup does not go through UpdateScheme for them)
+    if item and item.cat ~= 22 and item.cat ~= 36 then
+      local ok, err = pcall(function() FindFirstOf("Genesis_GameInstance_C"):UpdateScheme(item.id, item.cat, item.tier, true) end)
+      log("fill: scheme cat " .. item.cat .. " id " .. item.id .. " unlocked here -> " .. (ok and "ok" or tostring(err)))
     end
     log("fill: item of the site at " .. px .. "," .. py .. " taken on the host")
     return
