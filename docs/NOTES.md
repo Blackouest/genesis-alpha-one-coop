@@ -1363,3 +1363,21 @@
   - The HUD's log line was rewritten at once (note never seen): the note is now our own TextBlock in the HUD's root
     Overlay, removed after 20 s.
 - Not checked: what a missing DLC really breaks for a guest (no DLC owned here).
+
+## 2026-12-22: orders from the guest's production terminals (v114)
+
+- Found: the clone lab, alien research, medical research and greenhouse terminals (`HUD/TerminalWidgets/*Terminal`)
+  call `Add...ToProduction(item)` on their module's builder (`BP_clonelabBuilder`, `BP_AlienResearchBuilder`,
+  `BP_MedicalResearchBuilder`, `BP_greenhouseBuilder`); the item is {Category, ItemId, Tier, Amount, Position}
+  (clone: category 2 male / 3 female, amount -1; plant: category 12, amount 0). Nothing relayed them: a guest's order
+  only changed the guest's copy.
+- v114 (`prod.lua`): the guest hooks the four functions (each once its class is loaded) and sends
+  `prod|kind|builder location|cat|id|tier|amount`; the host calls the same function on its builder at that spot
+  (costs checked and paid there). The state comes back through v75 (`poi|`, `plt|`).
+- Test (two windows, hangar save): the guest's builder called by a hot script (the same call its terminal makes):
+  - greenhouse, plant 1: the host planted (young plant) and the guest got the plant 2 s later, twice;
+  - clone lab: the host ran the order and refused it (success false: no biomass, this ship has no biomass tank;
+    `AddBiomass(500)` kept 0). Same answer as the game gives.
+- Not checked: a real click in the terminal screens, the research terminals (no such modules in the test ship),
+  a clone that succeeds.
+- Trap (tests): a greenhouse order leaves `CurrentProductions` at once (a planter takes it): check the plants.
