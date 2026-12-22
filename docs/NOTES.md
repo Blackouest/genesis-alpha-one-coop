@@ -1449,3 +1449,19 @@
 - Load test: v117 loads on both sides, all hooks set.
 - `crewjob` on the guest still saw 1 crew member of 4 at the second message (40 s after the join), where an earlier
   run had all four by then: later messages (every 20 s) catch up.
+
+## 2026-12-22: old roadmap items and the startup crash
+
+- Two Phase 3 items were done long ago and are now ticked:
+  - Exact instance names: v66 keeps the counter in step, v93 loads with `CreateInstance` and v100 lines the counter
+    up with hidden throwaway loads.
+  - Why the guest is kicked: `debughooks.txt` logs what the guest reports (`ServerUpdateLevelVisibility`); the server
+    drops a client that shows a level the host does not have (v66, v100).
+- Startup crash (Phase 3e: 2 of ~8 launches in October, "Unhandled exception" at 0 s):
+  - Crash reports on record: 15 at 0 s, all in `Saved\Crashes` on 25-26 Oct. The last one is 26 Oct 15:13, just
+    before the move to the UE4SS experimental build (26 Oct, Phase 4i/4j). None in `Saved_CoopHost` or
+    `Saved_CoopGuest` since: their 36 reports are all crashes during play (58 to 740 s), from development.
+  - Test (scratchpad script, suffix `CrashTest`, 30 s per launch, crash reports counted):
+    - 8 launches with `dwmapi.dll` renamed (no UE4SS): no crash;
+    - 8 launches with UE4SS and the mod (v117 logged in each window): no crash.
+  - Conclusion: the startup crash went away with UE4SS 3.0.1; the current build does not show it.

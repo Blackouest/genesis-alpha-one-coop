@@ -7,8 +7,8 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [x] Listen server via IpNetDriver
 - [x] Second instance joins, gets its own possessed character
 - [x] Check for OptionalLevelNameOverride in 4.23: not present
-- [ ] Ship modules on the guest with the host's exact instance names (plan B: line up the instance counter, or a native hook)
-- [ ] Log which package names the guest reports and why it is kicked
+- [x] Ship modules on the guest with the host's exact instance names (v66 counter kept in step, v93 exact-name loads with `CreateInstance`, v100 counter lined up with hidden throwaway loads; checked 2026-12-22)
+- [x] Log which package names the guest reports and why it is kicked (`debughooks.txt` logs `ServerUpdateLevelVisibility`; cause found in v66 and v100: the server drops a client that shows a level the host does not have)
 - [x] Guest sees the ship (levels copied, loading screen and fade removed by the mod)
 - [x] Guest movement (character never initialized by the game; the mod initializes it)
 - [ ] Call the game's own player init on the host for the guest (OnLevelLoadedInitializePlayer / InitializePlayer / InitWeaponsFromSave)
@@ -24,7 +24,7 @@ Follows the Co-op Anything phase map. `[x]` = verified by a test run, see NOTES.
 - [x] Find what the guest's loading screen waits for (`LoadingScreen_Widget_C`), to replace the workaround (v94: it waits for a planet start; hidden with the game's own `DisplayLoadingScreen(false)`)
 - [x] Find why the host's screen goes black when the guest joins (HUD FadeOutBorder left opaque)
 - [x] Separate save folder for test copies (`Launch_second_window.bat <suffix>`: `Saved_<suffix>`)
-- [ ] Find out whether the startup crash also happens without UE4SS
+- [x] Find out whether the startup crash also happens without UE4SS (2026-12-22: 8 launches without UE4SS and 8 with UE4SS and the mod, no crash; the 15 start-up crashes on record are all from 25-26 Oct with UE4SS 3.0.1, none since the experimental build)
 
 ## Phase 4: choose the design
 - [ ] Host authority: host runs the whole simulation, guest is a client of UE's own replication
