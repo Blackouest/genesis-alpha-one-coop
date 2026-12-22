@@ -1226,3 +1226,19 @@
   - back alive: Estrada visible, damageable and walking again, health 94 and XP 82 -> 124 taken from the pilot;
   - pilot killed on the planet: the crew member aboard dies the game's way, 3 crew left, none assigned to the hangar.
 - Limit: the guest sees the pilot walk, not its animation or harvest beam.
+
+## 2026-12-22: stowaway alien in the cargo (v107)
+
+- The game's rule, read in the disassembly: `BP_Harvester.AddElementToCargo` calls `CheckIfAlienGetsIntoCargo(Planet.AlienIDs,
+  difficulty setting 14)`: the planet's aliens shuffled, each one with that chance, and only an alien of type 3 or
+  reproduction type 3 hides in the crate (`AddCargo`'s AlienID). When the hangar unloads the crate into the ship,
+  `DepositComponent.AddDepositCrate` (authority only) rolls again with difficulty setting 16 and spawns that alien on
+  the crate (`AlienLibrary.SpawnAlien`). Nothing to do there: only `fill.lua`'s `AddCargo(el, -1)` lacked the ID.
+- v107: `fill.lua` rolls the first part itself (struct fields of `GetAlienDataFromID` read by name prefix, they carry
+  a GUID suffix) and passes the ID to `AddCargo`. `M.stow_prob` overrides the chance for tests.
+- Test (two windows, hangar save, in the ship): settings 14 = 0.5 and 16 = 0.333 on this save; alien 24
+  (AlienCrawlerCreepy02, type 3) picked; the shuttle's crates hold `AlienId 24`. The ship's storage was full ("1 espace
+  de dépôt requis", the game waits for room, normal), so `AddDepositCrate` was called by script on the greenhouse's
+  free slot six times: 3 crawlers came out (second roll), seen on the guest at the same spots, no crash.
+- Not tested: the whole thing on a real harvest down on a planet with storage room (same function, called from `collect`).
+- Trap: `AddDepositCrate` from Lua takes (CargoItem, slot); (slot, CargoItem) fails with `push_structproperty`.

@@ -103,6 +103,8 @@ Names below are the ones used so far; check they still exist before relying on t
 - v87 (tested 2026-12-19): infested shelters (egg nests, lichens, slime) started and cleared on the guest too (`infest.lua`, `shl|`).
 - v88 (tested 2026-12-19): infestations sent per guest and kept until its ship is imported (late join, saved nests); guest shots destroy nests.
 - v89 (tested 2026-12-19): the guest follows the host to a planet (`travel.lua`: host calls ClientTravel on the guest controller). 
+- v107 (tested 2026-12-22): stowaway alien in the shuttle's cargo by the game's rule (`fill.lua`); the hangar's unloading spawns it in the ship, seen on the guest.
+- Trap: `DepositComponent.AddDepositCrate` takes (CargoItem, slot) from Lua, not the disassembly's order; a cargo item table needs only `ElementId`, `AlienId`.
 - v106 (tested 2026-12-22): the shuttle's crew member goes down too and harvests by itself (`pilot.lua`, hook on `FindBestResource`); the landed shuttle's hatch opens (it stayed shut: players could not walk out).
 - Trap (tests): never teleport the players out of the landed shuttle, walk with the real key: teleports hid the shut hatch for five versions.
 - v105 (tested 2026-12-22): planet sites (30 s scan, scheme picked up with E by either player); a scheme taken by the host is unlocked on the guest too.

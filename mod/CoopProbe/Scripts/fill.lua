@@ -15,7 +15,11 @@
 -- OnResourceHarvested wants the expedition game mode and does nothing here, so the host does what it would:
 -- AddCargo on the ship's shuttle (the crates its hangar unloads into the ship after the trip), crystal and light hidden
 -- on both sides (`res-|x|y|z`).
--- shortcut: no stowaway alien in the cargo (CheckIfAlienGetsIntoCargo) and no HUD line; add them if missed.
+-- v107, stowaway: the game's rule (BP_Harvester.CheckIfAlienGetsIntoCargo, called by AddElementToCargo): the planet's
+-- AlienIDs shuffled, each one with chance = difficulty setting 14, and only an alien of type 3 or reproduction type 3
+-- hides in the crate (AddCargo's AlienID). The hangar's DepositComponent.AddDepositCrate (host) spawns it in the ship
+-- when the crate is unloaded. M.stow_prob overrides the chance (tests).
+-- shortcut: no HUD line on harvest; add it if missed.
 -- v104, sites: each of the planet's ItemsToHarvest (Item: Category, ItemId, Tier) is a site the game places on the
 -- planet (PlanetSiteSet BP_DefaultPlanetSiteSet: lost supplies, shipwreck, satellite...) holding that item: a player
 -- standing next to it scans it for 30 s (BP_SiteCLASS, "20%"... on the HUD), then the item's scheme pickup appears;
@@ -246,6 +250,30 @@ local function empty_look(a)
   pcall(function() a.PointLight:SetVisibility(false, false) end)
 end
 
+local function stowaway(log, ctx, planet)
+  local ids = {}
+  for _, v in ipairs(planet.aliens or {}) do ids[#ids + 1] = v end  -- the game uses the planet's list only
+  local gfl = StaticFindObject("/Script/Genesis.Default__GenesisFunctionLibrary")
+  local prob = M.stow_prob or safe(function() return gfl:GetDifficultySetting(ctx, 14) end, 0) or 0
+  local lib = StaticFindObject("/Game/EdenAlpha1/Blueprints/Library/AlienLibrary.Default__AlienLibrary_C")
+  for i = #ids, 2, -1 do local j = math.random(1, i); ids[i], ids[j] = ids[j], ids[i] end
+  for _, id in ipairs(ids) do
+    if math.random() <= prob then
+      local found, data = {}, {}
+      pcall(function() lib:GetAlienDataFromID(id, ctx, found, data) end)
+      local t, rt
+      for k, v in pairs(data.AlienData or data) do  -- struct fields carry a GUID suffix
+        if type(k) == "string" and k:find("^AlienType") then t = v end
+        if type(k) == "string" and k:find("^ReproductionType") then rt = v end
+      end
+      log(string.format("fill: stowaway roll id %s (chance %.2f): type %s, repro %s", tostring(id), prob, tostring(t), tostring(rt)))
+      if t == 3 or rt == 3 then return id end
+    end
+  end
+  return -1
+end
+M.stowaway = stowaway  -- hot test scripts
+
 local function collect(log, r, planet)
   empty_look(r.actor)
   local el = { ElementType = r.type or 0, ElementId = r.id, Amount = 1, IsHidden = false }
@@ -254,10 +282,11 @@ local function collect(log, r, planet)
     if valid(h) and safe(function() return h.RootComponent.RelativeLocation.X < 300000 end, false) then sh = h end
   end
   local before = safe(function() return sh.DepositComponent.RemainingDepositCapacity end)
-  pcall(function() sh:AddCargo(el, -1) end)
+  local stow = stowaway(log, me() or sh, planet or {})
+  pcall(function() sh:AddCargo(el, stow) end)
   local after = safe(function() return sh.DepositComponent.RemainingDepositCapacity end)
   if after and after <= 0 then M.full = true end  -- the crew stops harvesting (pilot.lua)
-  log(string.format("fill: element %d harvested -> ship shuttle space %s -> %s", r.id, tostring(before), tostring(after)))
+  log(string.format("fill: element %d harvested -> ship shuttle space %s -> %s, stowaway %d", r.id, tostring(before), tostring(after), stow))
 end
 
 -- host: start filling around the landed shuttle at c
