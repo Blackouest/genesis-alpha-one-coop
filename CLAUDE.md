@@ -103,6 +103,7 @@ Names below are the ones used so far; check they still exist before relying on t
 - v87 (tested 2026-12-19): infested shelters (egg nests, lichens, slime) started and cleared on the guest too (`infest.lua`, `shl|`).
 - v88 (tested 2026-12-19): infestations sent per guest and kept until its ship is imported (late join, saved nests); guest shots destroy nests.
 - v89 (tested 2026-12-19): the guest follows the host to a planet (`travel.lua`: host calls ClientTravel on the guest controller). 
+- v111 (tested 2026-12-22): galaxy terminal on the guest; its HYPERVOYAGE (and abort) done by the host's bridge builder (`hj|`, `paint.lua`); doors checked identical.
 - v110 (tested 2026-12-22): rogues checked with two players (they kill the guest, guest shots kill them, nothing to fix); a guest keeps its clone and health between sessions (`guests.lua`, `gid|`, host file `guests_save.txt`, guest file `guest_id.txt`; self-check `tools/test_guests.py`).
 - Trap: never write a Text property (`CurrentName`) from Lua: the host froze. Use the game's setter (`SetPlayerInitValues(cloneId, tier, ability, female, FText(name))`).
 - Trap (tests): `GameplayStatics.ApplyDamage` does not hurt a player; spawn an alien (rogue captain ids 61, 62 via `AlienLibrary.SpawnAlien`) to kill the guest.

@@ -521,7 +521,29 @@ local function hook_pad(log)
       GT_delay(1, function() package.loaded["channel"].to_host(log, "tb|off"); return true end)
     end)
   end)
-  log("paint: guest hooks ColorModuleWithPreset, SetSelectedColor -> " .. tostring(ok) .. ", workstation use -> " .. tostring(okw) .. ", tractor beam -> " .. tostring(okt))
+  -- v111: hyperjump (HYPERVOYAGE) and its abort chosen at the guest's galaxy terminal, done by the host's bridge
+  -- builder. The guest's own call still runs locally; the host's replicated EngineStatus and storage win.
+  local BR = "/Game/EdenAlpha1/Blueprints/Builder/BP_bridgeBuilder.BP_bridgeBuilder_C:"
+  local function at_galaxy()
+    for _, w in ipairs(FindAllOf("GalaxyTerminal_C") or {}) do
+      if valid(w) and safe(function() return w.IsScreenWidgetFocused end) == true then return true end
+    end
+    return false
+  end
+  local okh = pcall(function()
+    RegisterHook(BR .. "CheckAndInitiateSpaceTravel", function(ctx, mode, pos)
+      if _G.COOP_ROLE ~= "client" then return end
+      local x = safe(function() return pos:get().X end)
+      local y = safe(function() return pos:get().Y end)
+      if not (x and y and at_galaxy()) then return end
+      GT_delay(1, function() package.loaded["channel"].to_host(log, "hj|" .. x .. "|" .. y); return true end)
+    end)
+    RegisterHook(BR .. "AbortSpaceTravelCountdown", function(ctx)
+      if _G.COOP_ROLE ~= "client" or not at_galaxy() then return end
+      GT_delay(1, function() package.loaded["channel"].to_host(log, "hj|abort"); return true end)
+    end)
+  end)
+  log("paint: guest hooks ColorModuleWithPreset, SetSelectedColor -> " .. tostring(ok) .. ", workstation use -> " .. tostring(okw) .. ", tractor beam -> " .. tostring(okt) .. ", hyperjump -> " .. tostring(okh))
   return ok
 end
 
@@ -598,9 +620,22 @@ function M.beam_for_guest(log, sender, body)
   end)
 end
 
+-- v111 (host): the guest's HYPERVOYAGE / abort, done with the host's bridge builder
+function M.jump_for_guest(log, sender, body)
+  ExecuteInGameThread(function()
+    local b = FindFirstOf("BP_bridgeBuilder_C")
+    if not valid(b) then log("paint: no bridge for the guest's hyperjump"); return end
+    local x, y = body:match("^hj|(%-?%d+)|(%-?%d+)$")
+    local ok, err = pcall(function()
+      if body == "hj|abort" then b:AbortSpaceTravelCountdown() else b:CheckAndInitiateSpaceTravel(1, { X = tonumber(x), Y = tonumber(y) }) end
+    end)
+    log("paint: hyperjump " .. body:sub(4) .. " for the guest -> " .. tostring(ok and "ok" or err) .. ", engine status " .. tostring(safe(function() return b.EngineStatus end)))
+  end)
+end
+
 function M.install(log)
   local ch = package.loaded["channel"]
-  if ch and ch.handlers then ch.handlers["paintm"] = M.paint_module_for_guest; ch.handlers["paintp"] = M.paint_module_for_guest; ch.handlers["wsw"] = M.work_for_guest; ch.handlers["tb"] = M.beam_for_guest end
+  if ch and ch.handlers then ch.handlers["paintm"] = M.paint_module_for_guest; ch.handlers["paintp"] = M.paint_module_for_guest; ch.handlers["wsw"] = M.work_for_guest; ch.handlers["tb"] = M.beam_for_guest; ch.handlers["hj"] = M.jump_for_guest end
   local hooked = false
   GT_loop(300, function()
     if _G.COOP_ROLE ~= "client" then return _G.COOP_ROLE == "host" end

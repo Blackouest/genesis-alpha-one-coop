@@ -1310,3 +1310,19 @@
 - Test (two windows, restarted between): first join "new guest"; clone set to Testeur / 3 / tier 2 / 64 hp;
   saved; after a restart "guest back as Testeur (female true, tier 2, hp 64)", guest's own health bar 64. No crash.
   Not checked: a real promotion saved and given back (same fields), two guests at once.
+
+## 2026-12-22: doors, galaxy terminal and hyperjump from the guest (v111)
+
+- Doors: all 12 `BP_Doors_CLASS_C` of the test ship (all `BP_DoorSide2Steps`, built modules included) have the same
+  initialised and open state on both sides. No turbolift or arc door in this ship: not checked.
+- Galaxy terminal (`BP_GalaxyScreen` at the bridge, widget `GalaxyTerminal`): the guest uses it with E, sees the
+  host's galaxy (copied since v79) and its ship, picks a cell (its screen's `SelectedGalaxyPosition` follows).
+- HYPERVOYAGE: `GalaxyTerminal` calls the bridge builder's `CheckAndInitiateSpaceTravel(1, SelectedGalaxyPosition)`
+  (abort: `AbortSpaceTravelCountdown`). On the guest that only ran its own copy. v111 (`paint.lua`, as the tractor
+  beam in v77): the guest hooks both while its `GalaxyTerminal` is focused and sends `hj|x|y` / `hj|abort`; the host
+  calls the same on its builder.
+- Test (two windows): ship at 3,3, hyperdrive range 1, guest picked 3,4 and clicked HYPERVOYAGE -> `hj|3|4`, host
+  engine status 3 (countdown), the guest saw the jump effect; ~25 s later both ships at 3,4 (`gxp|`). No crash.
+- Left: the guest's `HyperdriveCharge` stays its own (0.67 vs 1.0 on the host): its charge bar can be wrong
+  (`IsHyperdriveCharged` matched). The guest's own local call still runs (it may take the travel cost from its copy
+  of the storage, replaced by the host's numbers). Abort not clicked. The sky after the jump not compared.
