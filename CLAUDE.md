@@ -103,6 +103,9 @@ Names below are the ones used so far; check they still exist before relying on t
 - v87 (tested 2026-12-19): infested shelters (egg nests, lichens, slime) started and cleared on the guest too (`infest.lua`, `shl|`).
 - v88 (tested 2026-12-19): infestations sent per guest and kept until its ship is imported (late join, saved nests); guest shots destroy nests.
 - v89 (tested 2026-12-19): the guest follows the host to a planet (`travel.lua`: host calls ClientTravel on the guest controller). 
+- v110 (tested 2026-12-22): rogues checked with two players (they kill the guest, guest shots kill them, nothing to fix); a guest keeps its clone and health between sessions (`guests.lua`, `gid|`, host file `guests_save.txt`, guest file `guest_id.txt`; self-check `tools/test_guests.py`).
+- Trap: never write a Text property (`CurrentName`) from Lua: the host froze. Use the game's setter (`SetPlayerInitValues(cloneId, tier, ability, female, FText(name))`).
+- Trap (tests): `GameplayStatics.ApplyDamage` does not hurt a player; spawn an alien (rogue captain ids 61, 62 via `AlienLibrary.SpawnAlien`) to kill the guest.
 - v109 (tested 2026-12-22): the guest sees the crew pilot walk animated, drill (Montage_Play) and beam (`pil|`); the guest's loading-screen watch re-armed and kept while it is on a planet (`reveal.lua`).
 - Trap: actors far from a client are not replicated to it (net cull distance): the guest sees the planet's actors only once it is down there.
 - Trap (tests): to send the guest down by script, place nothing in the shuttle: launch the host alone, then send `away|go|x|y|z` to the guest (moving the guest into the shuttle made the launch abort).

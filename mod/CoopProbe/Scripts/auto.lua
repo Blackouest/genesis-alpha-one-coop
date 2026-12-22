@@ -128,6 +128,7 @@ function M.start_client(log, levels, reveal)
           log("trace: actions"); if acts and not acts.installed then acts.install(log) end
           log("trace: actions done")
           phase = "done"; log("auto: guest flow done")
+          local gs = package.loaded["guests"]; if gs then pcall(gs.hello, log) end
         end
       end
       fade_watch(log)

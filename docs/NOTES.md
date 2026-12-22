@@ -1285,3 +1285,28 @@
   watch running 90 s without a false alarm. No crash. Not checked: the guest coming back while the watch runs.
 - Test traps: the host walks with Z (AZERTY); a player already inside the shuttle's box is not counted aboard (step
   out to x = -11800 and back); placing the guest in the ship's shuttle by script made the launch abort.
+
+## 2026-12-22: rogues with two players, what a guest keeps (v110)
+
+- Rogues (humanoid aliens, `AlienCharacterHumanoid_C`): spawned with `AlienLibrary.SpawnAlien` (ids 61 and 62 are
+  the rogue captains in `GameState.SpawnRogueCaptain`; 62 gave `AlienHumanoidRTMechanicCaptain_C`, 300 hp).
+  - They hit and killed the guest (80 -> 30 -> 10 -> dead, grenade explosions shown on the guest), the guest came
+    back as a promoted crew member (Faber, then Hopkins).
+  - The guest sees them at the host's spots (positions match), and dead ones gone.
+  - Guest shots (fire|1, 8 clicks) took a rogue captain from 300 hp to dead in 6 s.
+  - Rogue mechanics rebuilt corridors as construction airlocks; the guest got the pieces (`levels`).
+  - Nothing to fix. Their health is not copied to the guest (100 there, 10 on the host): nothing on screen shows it.
+- What the game saves for a player (`Eden_PlayerCharacter.GetSaveDataBP`, player 0 only): position, rotation, name,
+  clone id, sex, weapons, PlayerState (ammo, weapon rack, suit upgrades, kits), turret ammo, barrier health, clone
+  tier, alien ability, health, oxygen. The ship, crew, research (`Genesis_GameInstance.GetSaveGameData`: unlocked
+  schemes, turrets, ammo packs) and ammo pool are the host's and already in its save.
+- Rule (v110, `guests.lua`): a guest keeps its clone identity (name, clone id, sex, tier, ability) and its health.
+  - The guest makes an id once (`guest_id.txt` in its mod folder) and sends `gid|id` when its join is over.
+  - The host writes every known guest every 30 s into `guests_save.txt` (its mod folder), and gives a returning
+    guest its clone back with the game's `SetPlayerInitValues` (as at a promotion), then its health.
+  - Not kept: weapons (the guest gets the host's at each join), position. Records are not tied to a host save.
+- Trap: writing `CurrentName` (Text) from Lua froze the host (log stopped, process alive). The setter takes `FText(name)`.
+- Trap (tests): `GameplayStatics.ApplyDamage(guest, 500)` did nothing.
+- Test (two windows, restarted between): first join "new guest"; clone set to Testeur / 3 / tier 2 / 64 hp;
+  saved; after a restart "guest back as Testeur (female true, tier 2, hp 64)", guest's own health bar 64. No crash.
+  Not checked: a real promotion saved and given back (same fields), two guests at once.
