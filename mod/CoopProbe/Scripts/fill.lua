@@ -15,11 +15,13 @@
 -- OnResourceHarvested wants the expedition game mode and does nothing here, so the host does what it would:
 -- AddCargo on the ship's shuttle (the crates its hangar unloads into the ship after the trip), crystal and light hidden
 -- on both sides (`res-|x|y|z`).
--- v107, stowaway: the game's rule (BP_Harvester.CheckIfAlienGetsIntoCargo, called by AddElementToCargo): the planet's
--- AlienIDs shuffled, each one with chance = difficulty setting 14, and only an alien of type 3 or reproduction type 3
+-- v107, stowaway: the game's rule (BP_PlanetResourceCLASS.OnResourceHarvested -> BP_Harvester.CheckIfAlienGetsIntoCargo):
+-- the planet's AlienIDs shuffled, each one with chance = difficulty setting 15 (14 is the shuttle's own unmanned
+-- harvest, AddElementToCargo), and only an alien of type 3 or reproduction type 3
 -- hides in the crate (AddCargo's AlienID). The hangar's DepositComponent.AddDepositCrate (host) spawns it in the ship
 -- when the crate is unloaded. M.stow_prob overrides the chance (tests).
--- shortcut: no HUD line on harvest; add it if missed.
+-- v108, HUD line: the game's PlayerLibrary.AddSampleCollectorLog(7, element) on harvest, on both sides (the guest's on
+-- `res-|`): the cargo is shared.
 -- v104, sites: each of the planet's ItemsToHarvest (Item: Category, ItemId, Tier) is a site the game places on the
 -- planet (PlanetSiteSet BP_DefaultPlanetSiteSet: lost supplies, shipwreck, satellite...) holding that item: a player
 -- standing next to it scans it for 30 s (BP_SiteCLASS, "20%"... on the HUD), then the item's scheme pickup appears;
@@ -254,7 +256,7 @@ local function stowaway(log, ctx, planet)
   local ids = {}
   for _, v in ipairs(planet.aliens or {}) do ids[#ids + 1] = v end  -- the game uses the planet's list only
   local gfl = StaticFindObject("/Script/Genesis.Default__GenesisFunctionLibrary")
-  local prob = M.stow_prob or safe(function() return gfl:GetDifficultySetting(ctx, 14) end, 0) or 0
+  local prob = M.stow_prob or safe(function() return gfl:GetDifficultySetting(ctx, 15) end, 0) or 0
   local lib = StaticFindObject("/Game/EdenAlpha1/Blueprints/Library/AlienLibrary.Default__AlienLibrary_C")
   for i = #ids, 2, -1 do local j = math.random(1, i); ids[i], ids[j] = ids[j], ids[i] end
   for _, id in ipairs(ids) do
@@ -274,6 +276,12 @@ local function stowaway(log, ctx, planet)
 end
 M.stowaway = stowaway  -- hot test scripts
 
+local function hud_line(log, id)
+  local lib = StaticFindObject("/Game/EdenAlpha1/Blueprints/Library/PlayerLibrary.Default__PlayerLibrary_C")
+  local ok, err = pcall(function() lib:AddSampleCollectorLog(7, id, me()) end)
+  if not ok then log("fill: HUD line -> " .. tostring(err)) end
+end
+
 local function collect(log, r, planet)
   empty_look(r.actor)
   local el = { ElementType = r.type or 0, ElementId = r.id, Amount = 1, IsHidden = false }
@@ -287,6 +295,7 @@ local function collect(log, r, planet)
   local after = safe(function() return sh.DepositComponent.RemainingDepositCapacity end)
   if after and after <= 0 then M.full = true end  -- the crew stops harvesting (pilot.lua)
   log(string.format("fill: element %d harvested -> ship shuttle space %s -> %s, stowaway %d", r.id, tostring(before), tostring(after), stow))
+  hud_line(log, r.id)
 end
 
 -- host: start filling around the landed shuttle at c
@@ -416,7 +425,7 @@ function M.on_msg(log, body)
     local cls, ctx = class_of(name), me()
     local p = { X = tonumber(x), Y = tonumber(y), Z = tonumber(z) }
     local a = cls and ctx and spawn(ctx, cls, p, tonumber(yaw), function(a) a.ElementID = tonumber(id) end)
-    if a then M.resources[#M.resources + 1] = { actor = a, x = p.X, y = p.Y, z = p.Z } end
+    if a then M.resources[#M.resources + 1] = { actor = a, x = p.X, y = p.Y, z = p.Z, id = tonumber(id) } end
     return
   end
   x, y, z = body:match("^res%-|(%-?%d+)|(%-?%d+)|(%-?%d+)$")
@@ -424,6 +433,7 @@ function M.on_msg(log, body)
     for i, r in ipairs(M.resources) do
       if math.abs(r.x - tonumber(x)) < 5 and math.abs(r.y - tonumber(y)) < 5 then
         if valid(r.actor) then empty_look(r.actor) end
+        if r.id and not r.done then r.done = true; hud_line(log, r.id) end
         log("fill: resource at " .. x .. "," .. y .. " harvested on the host")
         return
       end

@@ -1242,3 +1242,22 @@
   free slot six times: 3 crawlers came out (second roll), seen on the guest at the same spots, no crash.
 - Not tested: the whole thing on a real harvest down on a planet with storage room (same function, called from `collect`).
 - Trap: `AddDepositCrate` from Lua takes (CargoItem, slot); (slot, CargoItem) fails with `push_structproperty`.
+
+## 2026-12-22: harvest line and a real trip with stowaways (v108)
+
+- The game's harvest by a player (`BP_PlanetResourceCLASS` ubergraph, `OnResourceHarvested`) uses difficulty setting
+  15 for the stowaway roll (14 is `BP_Harvester.AddElementToCargo`, the shuttle's unmanned harvest): v108 uses 15.
+- Its "HUD line" is `PlayerLibrary.AddSampleCollectorLog(7, element)`: a line in the sample collector's screen
+  ("Journal de bord"), written only if player 0 holds the collector and is using it. v108 calls it on the host after
+  `AddCargo` and on the guest on `res-|` (copies now keep their element ID): each player sees it only while harvesting.
+- Real trip test (two windows, hangar save, host down to Laischro, guest aboard, `fill.stow_prob = 1` by hot script):
+  the host emptied two rocks with the real right button: "Uranium" twice in the collector's log, shuttle space
+  10 -> 9 -> 8, stowaways 19 and 25. Way back from the landed shuttle: shuttle status 4, the hangar unloaded both
+  crates into the deposit module (`0/19`, `0/25`), and both aliens came out in the ship near the hangar
+  (AlienCrawlerNasty01 = 19, Tier1Spore = 25), also seen on the guest. Pilot back alive. No crash.
+- Not checked: the line on the guest's own collector (the guest stayed aboard; same call, no error logged).
+- Seen and not fixed: the crew pilot stayed in the landed shuttle for 10 min this time (`SetToHarvestAfterLoad` called
+  again did nothing; in v106 it walked out after ~80 s). The host stood next to it at landing; to look into.
+- Test helpers: the host walks with the real Z key (AZERTY; W does nothing); the landed shuttle's way in and out is
+  straight along x = 600021 (hatch towards +Y); `HarvesterLaunchActivatedOnPlanet()` on the landed shuttle with the
+  host aboard starts the way back.
