@@ -103,6 +103,7 @@ Names below are the ones used so far; check they still exist before relying on t
 - v87 (tested 2026-12-19): infested shelters (egg nests, lichens, slime) started and cleared on the guest too (`infest.lua`, `shl|`).
 - v88 (tested 2026-12-19): infestations sent per guest and kept until its ship is imported (late join, saved nests); guest shots destroy nests.
 - v89 (tested 2026-12-19): the guest follows the host to a planet (`travel.lua`: host calls ClientTravel on the guest controller). 
+- v115 (tested 2026-12-22): `prod.lua` also relays the workshop's production, the refinery's preferred element and security gates (the last two only while their terminal is in use). Crew job assignment from the guest (`AttemptToAssignCrewNewJob`) already reaches the host by itself.
 - v114 (tested 2026-12-22): orders from the guest's production terminals (clone lab, alien and medical research, greenhouse) made by the host's builder at the same spot (`prod.lua`, `prod|`; self-check `tools/test_prod.py`).
 - v113 (tested 2026-12-22): hyperdrive charge copied to the guest (`stat|` key `hc`); RETOUR in the game list; gap in the pause menu; DLC compared at the join (`dlc|`, `dlcw|`, note on both screens, `guests.lua`).
 - Trap: the HUD's log line (`TextBlock_LogMessage1`) is rewritten by the game at once and its box can be hidden: for a note, add our own TextBlock to the HUD's root Overlay (`guests.note`).

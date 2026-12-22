@@ -1381,3 +1381,22 @@
 - Not checked: a real click in the terminal screens, the research terminals (no such modules in the test ship),
   a clone that succeeds.
 - Trap (tests): a greenhouse order leaves `CurrentProductions` at once (a planter takes it): check the plants.
+
+## 2026-12-22: the other terminals (v115)
+
+- Survey of `HUD/TerminalWidgets`: what each terminal calls on game objects.
+  - Already relayed: galaxy (v111), tractor beam (v77), hangar (away.lua), the four production terminals (v114).
+  - New in v115 (`prod.lua`): workshop `AddNewProduction(item)`, refinery `SetPreferedAutoRefineryElement(id)`,
+    security gate `ToggleSecurityGate()` / `ChangeAutoCloseState()`. The refinery and gate kinds are sent only while
+    their terminal widget is in use (`IsScreenWidgetFocused`): the game may call them by itself.
+  - Crew assignment terminal: `Eden_PlayerCharacter.AttemptToAssignCrewNewJob(module, crew, assign)` already reaches
+    the host (test: the guest's call moved a crew member from the greenhouse to the clone lab on the host).
+  - Storage and deposit terminals take an item out (`RemoveOneItemFromStorage`, `ReserveDepositItem` /
+    `RemoveDepositItem`): not relayed yet (the item then appears in the world, needs more than a call).
+  - Genesis terminal (`GenesisInitiatedByPlayer`, end of a planet run), ship assault (`UpdateCurrentShipTarget`):
+    not looked at.
+- Tests (two windows): all eight guest hooks set. Refinery: the guest's own call without its terminal sent nothing;
+  the message to the host set the host's preferred element (-1 -> 5).
+- The guest sees no crew assigned to any station (`WorkstationComponent.AssignedCrew` empty on the guest, 1 on the
+  host): its crew assignment terminal lists nobody. Not fixed.
+- Not checked: workshop and security gate (not in the test ship), real clicks in those terminals.
