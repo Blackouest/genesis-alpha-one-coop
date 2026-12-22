@@ -1465,3 +1465,24 @@
     - 8 launches with `dwmapi.dll` renamed (no UE4SS): no crash;
     - 8 launches with UE4SS and the mod (v117 logged in each window): no crash.
   - Conclusion: the startup crash went away with UE4SS 3.0.1; the current build does not show it.
+
+## 2026-12-22: the game's player init, the pilot stuck in the shuttle (v118)
+
+- The game's own player init for the guest: not used, by choice.
+  - `OnLevelLoadedInitializePlayer` (ubergraph 45634): CreatePlayerHud, `InitializePlayer`, then by game mode:
+    IsShipBoarding (InitAfterLanding, TeleportPlayerToRandomStartPosition, InitializePlayerAfterPromotion, HUD fade,
+    beaming), ship (PromotionNewCaptain unless returning, HUD reset and fade), planet (`PlantExpeditionGameMode` cast).
+  - `InitializePlayer`: starting equipment (`AddEquipmentToInventory` 0/0, 1/5, 2/6, 4/3, 5/4), hit post-process,
+    `IsPlayerInitialized`; off the ship game mode only, JumpZVelocity 600 and GravityScale 1.8.
+  - On the host for the guest's pawn all of that targets player 0 (HUD, sounds, promotion, teleport) and reads the
+    game mode. What is useful is already done by the mod (weapons.lua, initfix.lua). Item closed.
+- Pilot stuck in the landed shuttle (v108): cause found in `BTT_FindRessource`. When `FindBestResource` finds nothing,
+  it calls `SetIsHarvesterFull()` (flag, stand-by, state 2): the pilot goes back to the shuttle for good. In away mode
+  "nothing" happens with an early search or rocks put on `ResourceTargetsToIgnore` before the far planet's navmesh is
+  built.
+- v118 (`pilot.lua`): every 5 s, a pilot marked full while the shuttle's cargo is not full and rocks are left gets its
+  flag cleared and `SetIsOnStandBy(false)` (state 0); its ignore list is emptied if it covers every rock left.
+- Test (two windows, hangar save, host down alone with `launch.lua`): pilot forced full by script -> "marked full with
+  6 rocks left (0 ignored) -> harvesting again" within 3 s, walks off; all 6 rocks on its ignore list and forced full
+  -> "(6 ignored) -> harvesting again", then harvested element 10 into the ship shuttle. Way back fine, crew member back
+  alive, guest still connected.

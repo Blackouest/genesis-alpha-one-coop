@@ -115,24 +115,39 @@ function M.start(log, ctx, shuttle)
     end
     return false
   end)
-  -- v109: once (2026-12-22) a pilot never left the landed shuttle, not reproduced since: log its state if it happens
-  GT_delay(45000, function()
+  -- v118: the game's BTT_FindRessource calls SetIsHarvesterFull when FindBestResource finds nothing: the pilot then
+  -- goes stand-by at the shuttle for good (the v108 "stuck in the landed shuttle"). In away mode "nothing" can be
+  -- an early search, or rocks put on the ignore list while the far planet's navmesh was not built yet. While the
+  -- shuttle's cargo is not full and rocks are left, undo it: empty the ignore list if it covers them all, clear the
+  -- flag and leave stand-by (SetIsOnStandBy -> UpdateCurrentPilotState, state 0); the tree then searches again.
+  GT_loop(5000, function()
     if run ~= M.run then return true end
+    local fill = package.loaded["fill"]
+    if not fill or fill.full then return false end
     for _, e in ipairs(M.pilots) do
-      local l = valid(e.actor) and safe(function() return e.actor:K2_GetActorLocation() end)
-      if l and (l.X - e.x) ^ 2 + (l.Y - e.y) ^ 2 < 150 ^ 2 then
-        local near
-        for _, a in ipairs(FindAllOf("AlienCharacterCLASS_C") or {}) do
-          local al = valid(a) and not safe(function() return a.IsDead end, true) and safe(function() return a:K2_GetActorLocation() end)
-          if al then local d = math.sqrt((al.X - l.X) ^ 2 + (al.Y - l.Y) ^ 2); if not near or d < near then near = d end end
-        end
-        log(string.format("pilot: still at its spawn after 45 s: panic=%s standby=%s full=%s dead=%s nearest alien %s",
-          tostring(safe(function() return e.actor.IsPanic end)), tostring(safe(function() return e.actor.IsOnStandBy end)),
-          tostring(safe(function() return e.actor.IsHarvesterFull end)), tostring(safe(function() return e.actor.IsDead end)),
-          near and string.format("%.0f", near) or "none"))
+      local p = e.actor
+      if valid(p) and not safe(function() return p.IsDead end, true) and safe(function() return p.IsHarvesterFull end, false) then
+        local ok, err = pcall(function()
+          local ig = p.ResourceTargetsToIgnore
+          local skip = {}
+          for i = 1, ig:GetArrayNum() do skip[ig[i]:GetAddress()] = true end
+          local left, free = 0, 0
+          for _, r in ipairs(fill.resources) do
+            if not r.done and valid(r.actor) and r.actor.Health > 0 then
+              left = left + 1
+              if not skip[r.actor:GetAddress()] then free = free + 1 end
+            end
+          end
+          if left == 0 then return end
+          if free == 0 then ig:Empty() end
+          p.IsHarvesterFull = false
+          p:SetIsOnStandBy(false)
+          log(string.format("pilot: marked full with %d rocks left (%d ignored) -> harvesting again", left, left - free))
+        end)
+        if not ok then log("pilot: unstick error " .. tostring(err)) end
       end
     end
-    return true
+    return false
   end)
 end
 
