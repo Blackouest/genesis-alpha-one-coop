@@ -42,7 +42,31 @@ local function dress(log, p, m)
   return ok
 end
 
+-- v109: speed and direction of a pawn from its moves every 100 ms (its replicated velocity does not reach the animation)
+local function step(p, inst)
+  local a = p:GetAddress()
+  local l, r = p:K2_GetActorLocation(), p:K2_GetActorRotation()
+  local o = last[a]
+  local dx, dy = o and l.X - o[1] or 0, o and l.Y - o[2] or 0
+  last[a] = { l.X, l.Y }
+  local speed = math.sqrt(dx * dx + dy * dy) / 0.1
+  if speed > 2000 then speed = 0 end -- a teleport, not a step
+  local dir = 0
+  if speed > 10 then
+    dir = math.deg(math.atan(dy, dx)) - r.Yaw
+    dir = (dir + 180) % 360 - 180
+  end
+  pcall(function() inst.Speed = speed; inst.Direction = dir; inst.IsMoving = speed > 10 end)
+end
+
 local function tick(log)
+  -- v109: the crew pilot on a planet (host's AI) walks animated on the guest too
+  if _G.COOP_ROLE == "client" then
+    for _, p in ipairs(FindAllOf("CrewPilotCharacter_C") or {}) do
+      local inst = valid(p) and safe(function() return p.Mesh:GetAnimInstance() end)
+      if valid(inst) then step(p, inst) end
+    end
+  end
   for _, p in ipairs(FindAllOf("Eden_PlayerCharacter_C") or {}) do
     if valid(p) and not safe(function() return p:IsLocallyControlled() end, true) and valid(safe(function() return p.PlayerState end)) then
       local m = safe(function() return p.Mesh end)
@@ -53,23 +77,9 @@ local function tick(log)
           M.tries = (M.tries or 0) + 1
           if M.tries % 50 == 1 then dress(log, p, m) end -- every 5 s until a crew member is there to copy
         else
-          local a = p:GetAddress()
-          local l, r = p:K2_GetActorLocation(), p:K2_GetActorRotation()
-          local o = last[a]
-          local dx, dy = o and l.X - o[1] or 0, o and l.Y - o[2] or 0
-          last[a] = { l.X, l.Y }
-          local speed = math.sqrt(dx * dx + dy * dy) / 0.1
-          if speed > 2000 then speed = 0 end -- a teleport, not a step
-          local dir = 0
-          if speed > 10 then
-            dir = math.deg(math.atan(dy, dx)) - r.Yaw
-            dir = (dir + 180) % 360 - 180
-          end
+          step(p, inst)
           local dead = safe(function() return p.IsDead end, false)
-          pcall(function()
-            inst.Speed = speed; inst.Direction = dir; inst.IsMoving = speed > 10
-            inst.IsOnShip = true; inst.IsDead = dead
-          end)
+          pcall(function() inst.IsOnShip = true; inst.IsDead = dead end)
         end
       end
     end

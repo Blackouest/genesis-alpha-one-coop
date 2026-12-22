@@ -261,6 +261,8 @@ local function guest_move(log, spot, down)
       pcall(function() p:GetController():SetViewTargetWithBlend(p, 0, 0, 0, false) end)
       M.guest_down = down
       if down then open_landed(log) end
+      local rv = package.loaded["reveal"]
+      if rv then pcall(rv.watch, log) end
       local ch = package.loaded["channel"]
       if ch then ch.to_host(log, "away|at|" .. spot_str(spot)) end
       log("away: guest " .. (down and "on the planet" or "back in the ship's shuttle") .. (ready and "" or " (planet not seen after 60 s)"))

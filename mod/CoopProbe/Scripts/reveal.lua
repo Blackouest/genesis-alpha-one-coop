@@ -51,26 +51,35 @@ function M.run(log)
   end
   -- v96: every character's BeginPlay takes that planet path on a client (the host's character too, when it reaches
   -- the guest), so the loading screen can come back after this. Watch for a minute and hide it again.
+  M.watch(log)
+end
+
+-- v109: also re-armed when the guest goes down to a planet (away.lua): the host's pawn and the crew pilot come back in
+-- range there, their BeginPlay on the client takes the planet path again (loading screen up, input ignored)
+function M.watch(log)
+  M.left = 60
   if M.watching then return end
   M.watching = true
   local n = 0
   M.next_hide = 0
   GT_loop(1000, function()
     n = n + 1
+    local shown = false
     for _, hud in ipairs(FindAllOf("PlayerHudWidget_C") or {}) do
       local w = hud:IsValid() and safe(function() return hud.LoadingScreen_Widget end)
       local v = w and safe(function() return w:GetVisibility() end)
       -- the game fades it out over ~2 s (still Visible meanwhile): one call per 5 s
       if (v == 0 or v == 3 or v == 4) and n >= (M.next_hide or 0) then
         M.next_hide = n + 5
+        shown = true
         log("reveal: loading screen shown again on " .. short(hud) .. " (t+" .. n .. " s) -> DisplayLoadingScreen(false) "
           .. tostring(pcall(function() hud:DisplayLoadingScreen(false) end)))
       end
     end
     -- v99: the same planet path also ignores move and look input, and once the guest's movement component stopped
     -- ticking: the guest stayed frozen in the air at its join spot (its copy on the host stuck falling). The ship
-    -- path never undoes it on a client; undo it here, for the first minute only.
-    for _, ch in ipairs(FindAllOf("Eden_PlayerCharacter_C") or {}) do
+    -- path never undoes it on a client; undo it here, for the first minute only (later: only with the loading screen).
+    for _, ch in ipairs((M.left > 0 or shown) and FindAllOf("Eden_PlayerCharacter_C") or {}) do
       if valid(ch) and safe(function() return ch:IsLocallyControlled() end, false) and not safe(function() return ch.IsDead end, false) then
         local pc = safe(function() return ch:GetController() end)
         local cm = safe(function() return ch.CharacterMovement end)
@@ -83,7 +92,10 @@ function M.run(log)
         end
       end
     end
-    if n >= 60 then M.watching = false; return true end
+    M.left = M.left - 1
+    -- v109: the loading screen is watched as long as the guest is on a planet
+    local aw = package.loaded["away"]
+    if M.left <= 0 and not (aw and aw.guest_down) then M.watching = false; return true end
     return false
   end)
 end

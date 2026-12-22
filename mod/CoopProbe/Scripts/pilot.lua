@@ -5,12 +5,15 @@
 -- AllResources list, so a hook answers with the nearest of fill.lua's resources (the preferred element first).
 -- The crew member itself stays in the ship's shuttle, hidden, and gets the pilot's health and XP on the way back
 -- (or dies there if the pilot died).
--- shortcut: the guest sees the pilots walk, not the harvesting animation and beam; send the state if missed.
+-- v109, guest view: the host sends each pilot's harvesting state when it changes (`pil|x|y|1|rx|ry`, the rock's
+-- spot, or `pil|x|y|0`); the guest's copy aims its own beam at its copy of that rock (UpdateCollectorBeam) and plays
+-- the game's drilling montage. Its walk is animated by body.lua (speed and direction fed every 100 ms).
 local M = {}
 local function safe(f, d) local ok, v = pcall(f); if ok then return v end; return d end
 local function valid(o) return o ~= nil and safe(function() return o:IsValid() end, false) end
 
 local DIR = "/Game/EdenAlpha1/Blueprints/Ai/Civilian/CrewPilot/"
+local DRILL = "/Game/Characters/Crew/CrewPilots/mon_ressourceDrilling02"
 local FIND = DIR .. "BTT_FindRessource.BTT_FindRessource_C:FindBestResource"
 
 M.pilots = {} -- { actor = pilot, crew = crew member aboard }
@@ -70,7 +73,7 @@ function M.start(log, ctx, shuttle)
         local t = { Translation = { X = l.X, Y = l.Y, Z = l.Z + 90 }, Rotation = { X = 0, Y = 0, Z = 0, W = 1 }, Scale3D = { X = 1, Y = 1, Z = 1 } }
         local p = GS:BeginDeferredActorSpawnFromClass(ctx, cls, t, 1, nil)
         GS:FinishSpawningActor(p, t)
-        M.pilots[#M.pilots + 1] = { actor = p, crew = c }
+        M.pilots[#M.pilots + 1] = { actor = p, crew = c, x = l.X, y = l.Y }
         p:SetXP(c:GetXP())
         -- crew id 0: the member aboard keeps its own
         p:InitializeCrewCharacter(c.CloneID, c.CloneTier, c.IsFemale, c.Name, c.AlienAbilityID, 0, c.WeaponID)
@@ -89,6 +92,78 @@ function M.start(log, ctx, shuttle)
     for _, e in ipairs(M.pilots) do if valid(e.actor) then pcall(function() e.actor:SetToHarvestAfterLoad() end) end end
     return true
   end)
+  -- v109: harvesting state to the guest
+  GT_loop(300, function()
+    if run ~= M.run then return true end
+    local fill = package.loaded["fill"]
+    for _, e in ipairs(M.pilots) do
+      local h = valid(e.actor) and safe(function() return e.actor.IsHarvesting end, false) or false
+      if h ~= (e.sent or false) then
+        e.sent = h
+        local l = safe(function() return e.actor:K2_GetActorLocation() end)
+        local msg
+        if h then
+          local t = safe(function() return e.actor.ResourceTarget:GetAddress() end)
+          for _, rr in ipairs(fill and fill.resources or {}) do
+            if t and valid(rr.actor) and rr.actor:GetAddress() == t then msg = string.format("pil|%.0f|%.0f|1|%.0f|%.0f", l.X, l.Y, rr.x, rr.y) end
+          end
+        elseif l then
+          msg = string.format("pil|%.0f|%.0f|0", l.X, l.Y)
+        end
+        if msg and fill then fill.guests_send(msg) end
+      end
+    end
+    return false
+  end)
+  -- v109: once (2026-12-22) a pilot never left the landed shuttle, not reproduced since: log its state if it happens
+  GT_delay(45000, function()
+    if run ~= M.run then return true end
+    for _, e in ipairs(M.pilots) do
+      local l = valid(e.actor) and safe(function() return e.actor:K2_GetActorLocation() end)
+      if l and (l.X - e.x) ^ 2 + (l.Y - e.y) ^ 2 < 150 ^ 2 then
+        local near
+        for _, a in ipairs(FindAllOf("AlienCharacterCLASS_C") or {}) do
+          local al = valid(a) and not safe(function() return a.IsDead end, true) and safe(function() return a:K2_GetActorLocation() end)
+          if al then local d = math.sqrt((al.X - l.X) ^ 2 + (al.Y - l.Y) ^ 2); if not near or d < near then near = d end end
+        end
+        log(string.format("pilot: still at its spawn after 45 s: panic=%s standby=%s full=%s dead=%s nearest alien %s",
+          tostring(safe(function() return e.actor.IsPanic end)), tostring(safe(function() return e.actor.IsOnStandBy end)),
+          tostring(safe(function() return e.actor.IsHarvesterFull end)), tostring(safe(function() return e.actor.IsDead end)),
+          near and string.format("%.0f", near) or "none"))
+      end
+    end
+    return true
+  end)
+end
+
+-- guest: the host's pilot started or stopped harvesting
+function M.on_msg(log, body)
+  local x, y, on, rx, ry = body:match("^pil|(%-?%d+)|(%-?%d+)|([01])|?(%-?%d*)|?(%-?%d*)$")
+  if not x then return end
+  x, y = tonumber(x), tonumber(y)
+  local p, pd
+  for _, c in ipairs(FindAllOf("CrewPilotCharacter_C") or {}) do
+    local l = valid(c) and safe(function() return c:K2_GetActorLocation() end)
+    if l then local d = (l.X - x) ^ 2 + (l.Y - y) ^ 2; if not pd or d < pd then p, pd = c, d end end
+  end
+  if not p or pd > 1000 ^ 2 then log("pilot: no pilot copy near " .. x .. "," .. y); return end
+  local inst = safe(function() return p.Mesh:GetAnimInstance() end)
+  if on == "1" then
+    local res
+    for _, rr in ipairs((package.loaded["fill"] or {}).resources or {}) do
+      if math.abs(rr.x - tonumber(rx)) < 5 and math.abs(rr.y - tonumber(ry)) < 5 then res = rr.actor end
+    end
+    if valid(res) then pcall(function() p.ResourceTarget = res end) end
+    local okb = valid(res) and pcall(function() p:UpdateCollectorBeam(true) end)
+    local mon = StaticFindObject(DRILL .. ".mon_ressourceDrilling02") or safe(function() return LoadAsset(DRILL) end)
+    -- the game's PlayCustomNPCAnimMontage ran but played nothing on the copy: the engine's own call
+    local okm = valid(inst) and valid(mon) and pcall(function() inst:Montage_Play(mon, 1.0, 0, 0.0, true) end)
+    log("pilot: copy harvesting, beam " .. tostring(okb) .. ", drilling " .. tostring(okm) .. " playing "
+      .. tostring(safe(function() return inst:IsAnyMontagePlaying() end)))
+  else
+    pcall(function() p:UpdateCollectorBeam(false) end)
+    if valid(inst) then pcall(function() inst:StopCrewCustomAnimMonate() end) end
+  end
 end
 
 function M.stop(log)

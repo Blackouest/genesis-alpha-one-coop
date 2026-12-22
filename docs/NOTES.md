@@ -1261,3 +1261,27 @@
 - Test helpers: the host walks with the real Z key (AZERTY; W does nothing); the landed shuttle's way in and out is
   straight along x = 600021 (hatch towards +Y); `HarvesterLaunchActivatedOnPlanet()` on the landed shuttle with the
   host aboard starts the way back.
+
+## 2026-12-22: the pilot seen from the guest, loading screen on the planet (v109)
+
+- Pilot stuck in the landed shuttle (v108): not reproduced in three later trips (it walked out after ~20 s each time,
+  fled the aliens when they came, harvested). A pilot still at its spawn 45 s after landing is now logged with its
+  state (panic, stand-by, full, dead, nearest alien) to catch the cause.
+- The pilot's states (CrewPilotCharacter / CrewPlanetController): 0 normal, 1 stand-by, 2 harvester full; `IsPanic`
+  while aliens are close (it runs away, comes back).
+- Guest view of the pilot (it only replicates once the guest is down there: net cull distance):
+  - walk: its HumanoidsAnimBP got no speed on the guest; `body.lua` feeds `Speed`, `Direction`, `IsMoving` from its
+    moves every 100 ms, as for the players' bodies (shared `step`);
+  - harvesting: the host sends `pil|x|y|1|rx|ry` (rock's spot) or `pil|x|y|0` when `IsHarvesting` changes; the guest
+    sets the copy's `ResourceTarget` to its copy of that rock and calls `UpdateCollectorBeam(true)` (beam seen: pink
+    line to the rock), and plays `mon_ressourceDrilling02` with the engine's `Montage_Play` (the game's
+    `PlayCustomNPCAnimMontage` returned fine but played nothing on the copy). Logged "playing true".
+- Loading screen on the guest after it went down alone (`away|go`): the host's pawn and the pilot come back in range
+  and their BeginPlay on the client takes the planet path again (loading screen up). `reveal.lua`'s watch is now
+  re-armed on `away|go` and kept as long as the guest is on a planet; past its first minute it only resets ignored
+  input together with a loading screen it hides.
+- Tests (two windows, hangar save, Laischro): host down alone, then `away|go` sent to the guest by hot script; guest
+  log: speed 141-473 while walking, "copy harvesting, beam true, drilling true playing true", no loading screen,
+  watch running 90 s without a false alarm. No crash. Not checked: the guest coming back while the watch runs.
+- Test traps: the host walks with Z (AZERTY); a player already inside the shuttle's box is not counted aboard (step
+  out to x = -11800 and back); placing the guest in the ship's shuttle by script made the launch abort.

@@ -100,6 +100,7 @@ local function guests_send(msg)
     if valid(pc) and not safe(function() return pc:IsLocalController() end, true) then ch.to_guest_quiet(pc, msg) end
   end
 end
+M.guests_send = guests_send  -- pilot.lua
 
 -- planet: { elements = {{id, amount}}, aliens = {ids}, danger = n }, read by away.planet_maps
 local function element_type(ctx, id)

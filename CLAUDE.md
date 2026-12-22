@@ -103,6 +103,9 @@ Names below are the ones used so far; check they still exist before relying on t
 - v87 (tested 2026-12-19): infested shelters (egg nests, lichens, slime) started and cleared on the guest too (`infest.lua`, `shl|`).
 - v88 (tested 2026-12-19): infestations sent per guest and kept until its ship is imported (late join, saved nests); guest shots destroy nests.
 - v89 (tested 2026-12-19): the guest follows the host to a planet (`travel.lua`: host calls ClientTravel on the guest controller). 
+- v109 (tested 2026-12-22): the guest sees the crew pilot walk animated, drill (Montage_Play) and beam (`pil|`); the guest's loading-screen watch re-armed and kept while it is on a planet (`reveal.lua`).
+- Trap: actors far from a client are not replicated to it (net cull distance): the guest sees the planet's actors only once it is down there.
+- Trap (tests): to send the guest down by script, place nothing in the shuttle: launch the host alone, then send `away|go|x|y|z` to the guest (moving the guest into the shuttle made the launch abort).
 - v108 (tested 2026-12-22): harvest line in the sample collector's log on both sides; stowaway chance from difficulty setting 15 (players' harvest); real trip: two crates, two stowaways out in the ship, seen on the guest.
 - Trap (tests): the host walks with Z (AZERTY), not W; the landed shuttle's way in is along x = 600021 from +Y.
 - v107 (tested 2026-12-22): stowaway alien in the shuttle's cargo by the game's rule (`fill.lua`); the hangar's unloading spawns it in the ship, seen on the guest.

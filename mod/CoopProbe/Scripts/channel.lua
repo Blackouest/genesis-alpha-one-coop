@@ -102,6 +102,11 @@ function M.install(log)
           if fi then ExecuteInGameThread(function() fi.on_msg(log, body) end) end
           return
         end
+        if body:sub(1, 4) == "pil|" then
+          local pl = package.loaded["pilot"] or require("pilot")
+          ExecuteInGameThread(function() pl.on_msg(log, body) end)
+          return
+        end
         if body:sub(1, 5) == "away|" then
           local aw = package.loaded["away"]
           if aw then ExecuteInGameThread(function() aw.on_msg(log, body) end) end
