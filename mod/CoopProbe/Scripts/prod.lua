@@ -23,8 +23,7 @@ M.KINDS = {
   gate = { "BP_SecurityGateRelatedActor_C", SG .. "ToggleSecurityGate", false, nil, "SecurityGateTerminal_C" },
   gateauto = { "BP_SecurityGateRelatedActor_C", SG .. "ChangeAutoCloseState", false, nil, "SecurityGateTerminal_C" },
   -- v117: a rescued clone released from a tank at the ship assault terminal (hold the release button).
-  -- shortcut: the guest's own call also runs locally and may spawn a local copy of the clone; check when a ship
-  -- with a ship assault module and rescued clones is at hand.
+  -- v119: the guest empties its own tank of that number at once (see the hook), so its opening spawns no copy.
   rescue = { "BP_RescueTankClass_C", "/Game/EdenAlpha1/Blueprints/Structure/RelatedActors/RescueTank/BP_RescueTankClass.BP_RescueTankClass_C:ReleaseRescuedClone", false, nil, "ShipAssaultTerminal_C" },
   -- v116: items dumped at the storage and deposit terminals. Hooked on the terminal widgets (only the guest's
   -- screen calls them); the item is the widget's SelectedCategoryItemID, the place its BuilderModule
@@ -84,6 +83,17 @@ local function hook_guest(log)
       local ok = pcall(function()
         RegisterHook(spec[2], function(ctx, item)
           if _G.COOP_ROLE ~= "client" then return end
+          if kind == "rescue" then
+            -- v119: the tank's opening ends in SpawnRescuedClone, which reads the guest's own game instance: a clone
+            -- in its own save's tank of that number would come out as a ghost copy. The real one comes from the host.
+            local idx = tonumber(safe(function() return ctx:get().RescueTankIndex end))
+            if idx then GT_delay(1, function()
+              local gi = FindFirstOf("Genesis_GameInstance_C")
+              local ok = valid(gi) and pcall(function() gi:SetRescueTankEmpty(idx) end)
+              log("prod: guest's own rescue tank " .. idx .. " emptied -> " .. tostring(ok))
+              return true
+            end) end
+          end
           if spec[5] and not terminal_in_use(spec[5]) then return end
           local b, it = ctx:get(), nil
           if spec[6] == "widget" then

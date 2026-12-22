@@ -1486,3 +1486,23 @@
   6 rocks left (0 ignored) -> harvesting again" within 3 s, walks off; all 6 rocks on its ignore list and forced full
   -> "(6 ignored) -> harvesting again", then harvested element 10 into the ship shuttle. Way back fine, crew member back
   alive, guest still connected.
+
+## 2026-12-22: pending checks: deposit, rescued clone, crew jobs (v119)
+
+- Deposit dump "4 crates to 2" (v116): not a relay bug. Replayed on the host directly (Reserve then Remove, free count
+  set to 4 for the test): element 1 went 4 -> 3, one crate slot freed. Then, with no order at all, the deposit kept
+  dropping (3 -> 2, later 1 -> 0, one slot freed each time): the game itself takes crates out of the deposit
+  (the refinery's dumper, `BP_RelatedDepositRefineryDumper`, is in the test ship). A relayed order from the guest
+  took exactly one (2 -> 1).
+- Rescued clone release (v117), tested without a ship assault module: a `BP_RescueTankClass` spawned by script,
+  tank 0 filled in the game instance (`RescueTanksData[1].CloneID = 2`), `InitializeRescueTank(0)`, then release.
+  - Guest, v118: the tank's opening ends in `SpawnRescuedClone`, which reads the guest's own game instance: a ghost
+    clone came out on the guest only (0 -> 1 crew near the tank).
+  - v119 (`prod.lua`): the guest's hook on `ReleaseRescuedClone` empties its own tank of that number at once
+    (`SetRescueTankEmpty`). Same test: "guest's own rescue tank 0 emptied", no crew came out.
+  - Host, through the relay's own code (`order_for_guest` with `prod|rescue|<tank key>|`): the clone came out
+    (crew 4 -> 5), tank emptied; the guest sees 5 crew too (replicated).
+  - Left: the guest's tanks show its own save's occupants, not the host's (InitializeRescueTank reads the local game
+    instance). Copying them needs the crew names (Text: never written from Lua); not done.
+- Crew jobs catch-up (v116): the guest had 1 of 4 crew at the first two messages (20 s, 40 s) and all 4 assigned at
+  the third (60 s). The released clone was then counted with no job, as in the game.

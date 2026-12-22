@@ -103,6 +103,8 @@ Names below are the ones used so far; check they still exist before relying on t
 - v87 (tested 2026-12-19): infested shelters (egg nests, lichens, slime) started and cleared on the guest too (`infest.lua`, `shl|`).
 - v88 (tested 2026-12-19): infestations sent per guest and kept until its ship is imported (late join, saved nests); guest shots destroy nests.
 - v89 (tested 2026-12-19): the guest follows the host to a planet (`travel.lua`: host calls ClientTravel on the guest controller). 
+- v119 (tested 2026-12-22): the guest empties its own rescue tank when it releases one (no ghost clone, `prod.lua`); deposit "4 to 2" was the game's refinery taking crates; crew jobs catch up on the guest within a minute.
+- Trap: the game's refinery dumper takes crates out of the deposit by itself: count deposits right before and after an action.
 - v118 (tested 2026-12-22): crew pilot marked full by the game (its rock search found nothing) put back to harvesting (`pilot.lua`). The game's own player init is not used for the guest (it targets player 0).
 - Trap: `BTT_FindRessource` calls `SetIsHarvesterFull` when `FindBestResource` finds nothing: a pilot with no rock to go to stays at the shuttle.
 - v117 (loads, 2026-12-22): rescued clone release at the ship assault terminal relayed (`prod.lua`, kind `rescue`); not checked in game (no such module in the test ship).
